@@ -3,6 +3,8 @@ const $ = s => document.querySelector(s), main = $('#main'), sheet = $('#sheet')
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const { SUBS, CATS, COLORS, OCC } = L, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const framed = window.top !== window;
+// Se deduce de la dirección usuario.github.io/repositorio, para no escribirla en el código
+const REPO = 'https://github.com' + (location.hostname.endsWith('.github.io') ? '/' + location.hostname.split('.')[0] + '/' + location.pathname.split('/')[1] : '');
 const today = () => L.iso(new Date());
 
 // ---------- Datos: todo en IndexedDB, dentro del teléfono ----------
@@ -139,7 +141,7 @@ const V = {
   hoy() {
     const t = today(), days = [...Array(7)].map((_, i) => L.add(t, i));
     const wk = days.map(d => `<button type="button" data-a="day" data-v="${d}" aria-pressed="${d === sel}" class="${evs(d).some(e => occOf(e).occ) ? 'has' : ''}">${DF(d, { weekday: 'short' })}<b>${+d.slice(8)}</b></button>`).join('');
-    const head = `<header><div class="in"><h1>${sel === t ? 'Hoy' : sel === L.add(t, 1) ? 'Mañana' : cap(DF(sel, { weekday: 'long' }))}</h1><p>${cap(DF(sel, { weekday: 'long', day: 'numeric', month: 'long' }))}</p><div class="week">${wk}</div></div></header>`;
+    const head = `<header><div class="in"><img class="logo" src="logo.svg" alt="Fitster" width="64" height="64"><h1>${sel === t ? 'Hoy' : sel === L.add(t, 1) ? 'Mañana' : cap(DF(sel, { weekday: 'long' }))}</h1><p>${cap(DF(sel, { weekday: 'long', day: 'numeric', month: 'long' }))}</p><div class="week">${wk}</div></div></header>`;
     if (!S.items.length) return head + empty();
     const P = plan(sel), main = P.filter(s => s.e), day = P.filter(s => !s.e), minor = slots(sel).filter(s => s.e && !s.occ);
     return head + [...main, ...day].map(lookHTML).join('') + (minor.length ? `<div class="in">${minor.map(s => `<div class="minor"><span>${esc(s.e.title)}<small>${esc(s.e.time)} Sirve el conjunto del día.</small></span>${btn('pickocc', 'Pide otro', 'occ', s.k)}</div>`).join('')}</div>` : '');
@@ -160,7 +162,7 @@ const V = {
     return `<header><div class="in"><h1>Ajustes</h1><p>Tus fotos y datos se guardan solo en este dispositivo.</p></div></header><div class="in">
     <div class="sec"><h2>Tu día a día</h2><p>Qué sueles necesitar cuando no hay planes.</p><div class="two"><div><label class="l" for="s-lab">De lunes a viernes</label><select id="s-lab" data-s="lab">${opt(OCCN, S.set.lab)}</select></div><div><label class="l" for="s-fin">Fin de semana</label><select id="s-fin" data-s="fin">${opt(OCCN, S.set.fin)}</select></div></div><fieldset><legend>Temperatura</legend><div class="wrap">${Object.entries(T).map(([k, n]) => btn('temp', n, 'chip', k).replace('>', ` aria-pressed="${S.set.temp === k}">`)).join('')}</div></fieldset></div>
     <div class="sec"><h2>Copia de seguridad</h2><p>${S.set.backupAt ? 'Última copia: ' + new Date(S.set.backupAt).toLocaleDateString('es') + '.' : 'Aún no has hecho ninguna.'} Si borras la app del iPhone se borra tu armario, así que guarda una copia en Archivos de vez en cuando.</p><div class="row">${framed ? '' : btn('export', 'Guardar copia', 'btn')}${btn('import', 'Recuperar copia', 'btn line')}</div></div>
-    ${S.items.some(i => i.demo) ? `<div class="sec"><h2>Ropa de ejemplo</h2><p>Quítala cuando tengas tus propias prendas.</p>${btn('undemo', 'Quitar ejemplos', 'btn line')}</div>` : ''}</div>`;
+    ${S.items.some(i => i.demo) ? `<div class="sec"><h2>Ropa de ejemplo</h2><p>Quítala cuando tengas tus propias prendas.</p>${btn('undemo', 'Quitar ejemplos', 'btn line')}</div>` : ''}<p class="note" style="padding-bottom:20px">Fitster 1.0</p></div>`;
   }
 };
 const empty = () => `<div class="in empty"><svg viewBox="0 0 210 120" aria-hidden="true"><path d="M10 14H200" stroke="var(--dim)" stroke-width="4" stroke-linecap="round"/>${[['shirt', 'celeste', 20], ['dress', 'burdeos', 78], ['blazer', 'marino', 136]].map(([k, c, x]) => `<path d="M${x + 25} 14v9" stroke="var(--dim)" stroke-width="2"/><g transform="translate(${x} 16) scale(.5 .72)"><path d="${D[k]}" fill="${COLORS[c][1]}"/></g>`).join('')}</svg><h2>Empieza por diez prendas</h2><p>Haz una foto a cada una sobre un fondo liso, como la cama o una pared. Con ropa de arriba, de abajo y calzado ya salen conjuntos.</p><div class="row">${btn('add', 'Añadir fotos', 'btn')}${btn('demo', 'Probar con ejemplos', 'btn line')}</div></div>`;
@@ -215,7 +217,7 @@ const calSheet = () => show('Conectar calendario', `<label class="l" for="c-url"
   <details open><summary>Google Calendar</summary><ol><li>En un ordenador, abre calendar.google.com.</li><li>Pasa por encima de tu calendario, a la izquierda, pulsa los tres puntos y entra en «Configurar y compartir».</li><li>Baja hasta «Integrar el calendario» y copia la «Dirección secreta en formato iCal».</li><li>Guárdala en GitHub como se explica abajo y pégala también aquí arriba.</li></ol></details>
   <details><summary>Calendario de Apple</summary><ol><li>En la app Calendario, toca «Calendarios» y la «i» del que quieras.</li><li>Activa «Calendario público» y copia el enlace. Quien tenga ese enlace podrá ver los eventos.</li><li>Guárdalo en GitHub como se explica abajo y pégalo también aquí arriba.</li></ol></details>
   <details><summary>Outlook</summary><p>En la web de Outlook: Configuración, Calendario, Calendarios compartidos, Publicar un calendario. Copia el enlace ICS.</p></details>
-  <details open><summary>Guardarlo en GitHub</summary><ol><li>Abre <a href="https://github.com/Valjalla/armario-virtual/settings/secrets/actions/new" target="_blank" rel="noopener">secretos del repositorio</a>.</li><li>En «Name» escribe CALENDARIO_URL y en «Secret» pega el enlace. Guarda.</li><li>GitHub lo lee cada hora, más o menos, y lo publica cifrado. Solo se abre con tu enlace.</li></ol></details>
+  <details open><summary>Guardarlo en GitHub</summary><ol><li>Abre <a href="${REPO}/settings/secrets/actions/new" target="_blank" rel="noopener">secretos del repositorio</a>.</li><li>En «Name» escribe CALENDARIO_URL y en «Secret» pega el enlace. Guarda.</li><li>GitHub lo lee cada hora, más o menos, y lo publica cifrado. Solo se abre con tu enlace.</li></ol></details>
   <details><summary>Tengo un archivo .ics</summary>${btn('icsfile', 'Elegir archivo', 'btn line')}</details>
   <div class="foot row">${S.set.cal ? btn('uncal', 'Desconectar', 'btn line') : ''}${btn('calsave', 'Conectar', 'btn')}</div>`);
 const evSheet = e => show(e ? 'Plan' : 'Nuevo plan', e ? `<h3>${esc(e.title)}</h3><p class="note" style="margin:4px 0 0">${esc([cap(DF(e.date, { weekday: 'long', day: 'numeric', month: 'long' })), e.time, e.place].filter(Boolean).join(' · '))}</p><fieldset><label class="l" for="v-occ">Tipo de plan</label><select id="v-occ" data-ev="${esc(e.id)}"><option value="">Sin ropa especial</option>${opt(OCCN, occOf(e).occ)}</select></fieldset><p class="note">La próxima vez que aparezca un plan con este nombre, usará el mismo tipo.</p>${e.src === 'mano' ? `<div class="foot row">${btn('evdel', 'Eliminar plan', 'btn line', e.id)}</div>` : ''}`
@@ -272,7 +274,7 @@ const A = {
   async sync() { const e = await sync(); touch(); toast(e || 'Calendario al día.'); },
   uncal() { S.set.cal = ''; S.set.calAt = 0; S.events = S.events.filter(e => e.src !== 'cal'); save('set', 'events'); close(); touch(); },
   async export() {
-    const { cal, ...set } = S.set, f = new File([JSON.stringify({ app: 'armario', v: 1, items: S.items, plans: S.plans, events: S.events, set })], `armario-${today()}.json`, { type: 'application/json' });
+    const { cal, ...set } = S.set, f = new File([JSON.stringify({ app: 'armario', v: 1, items: S.items, plans: S.plans, events: S.events, set })], `fitster-${today()}.json`, { type: 'application/json' });
     try { if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: f.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } S.set.backupAt = Date.now(); save('set'); render(); }
     catch (e) { if (e.name !== 'AbortError') toast('No se ha podido guardar la copia.'); }
   }
@@ -294,7 +296,7 @@ document.addEventListener('change', async e => {
       for (const i of it) { await putItem(i); const n = S.items.findIndex(x => x.id === i.id); n < 0 ? S.items.push(i) : S.items[n] = i; }
       Object.assign(S.plans, j.plans); const ids = new Set(S.events.map(e => e.id)); S.events.push(...j.events.filter(e => !ids.has(e.id) && /^\d{4}-\d\d-\d\d$/.test(e.date))); Object.assign(S.set.learned, j.set?.learned);
       await save('plans', 'events', 'set'); touch(); toast(it.length + ' prendas recuperadas.');
-    } catch { t.value = ''; toast('Ese archivo no es una copia de Armario.'); }
+    } catch { t.value = ''; toast('Ese archivo no es una copia de Fitster.'); }
   }
 });
 sheet.addEventListener('close', () => { if (ed || queue.length) { ed = null; queue = []; touch(); } });

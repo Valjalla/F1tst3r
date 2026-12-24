@@ -1,4 +1,4 @@
-# Armario
+# App personal
 
 Armario virtual instalable en el iPhone. Se fotografía cada prenda y la app propone un conjunto para cada día, teniendo en cuenta los planes del calendario.
 

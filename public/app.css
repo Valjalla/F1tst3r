@@ -10,6 +10,7 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .boot{padding:40vh 0;text-align:center}
 header{background:var(--wine);color:var(--onwine);padding:calc(18px + env(safe-area-inset-top)) 0 20px}
 header p{color:var(--soft);margin-top:6px}
+.logo{float:right;margin:-6px -4px 0 12px}
 header .top{display:flex;justify-content:space-between;align-items:end;gap:12px}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
