@@ -9,7 +9,7 @@ const today = () => L.iso(new Date());
 
 // ---------- Datos: todo en IndexedDB, dentro del teléfono ----------
 let dbh = null;
-const S = { items: [], plans: {}, events: [], set: { lab: 'trabajo', fin: 'casual', temp: '', cal: '', calAt: 0, learned: {}, backupAt: 0 } };
+const S = { items: [], drafts: [], plans: {}, events: [], set: { lab: 'trabajo', fin: 'casual', temp: '', cal: '', calAt: 0, learned: {}, backupAt: 0 } };
 const openDB = () => new Promise((ok, no) => { const r = indexedDB.open('armario', 1); r.onupgradeneeded = () => { r.result.createObjectStore('items', { keyPath: 'id' }); r.result.createObjectStore('kv'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const tx = (st, mode, f) => new Promise((ok, no) => { if (!dbh) return no(Error('sin almacenamiento')); const t = dbh.transaction(st, mode), r = f(t.objectStore(st)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); });
 const trouble = () => toast('No se ha podido guardar en este dispositivo. Revisa el espacio libre.');
@@ -30,8 +30,8 @@ async function photo(file) {
     const im = await loadImg(u), k = Math.min(1, 640 / Math.max(im.naturalWidth, im.naturalHeight));
     const c = canvas(Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k)), x = c.getContext('2d', { willReadFrequently: true });
     x.drawImage(im, 0, 0, c.width, c.height);
-    const px = square(c), img = c.toDataURL('image/jpeg', .84), cut = cutout(c, x);
-    return { px, img, auto: cut?.url || '', cut: cut?.url || '', tones: cut?.color || tone(x.getImageData(0, 0, c.width, c.height), null) };
+    const img = c.toDataURL('image/jpeg', .84), cut = cutout(c, x);
+    return { img, auto: '', cut: cut?.url || '', tones: cut?.color || tone(x.getImageData(0, 0, c.width, c.height), null) };
   } finally { URL.revokeObjectURL(u); }
 }
 // La foto entera dentro de un cuadrado de 224 px, que es lo que lee el modelo
@@ -157,15 +157,15 @@ const V = {
     const t = today(), days = [...Array(7)].map((_, i) => L.add(t, i));
     const wk = days.map(d => `<button type="button" data-a="day" data-v="${d}" aria-pressed="${d === sel}" class="${evs(d).some(e => occOf(e).occ) ? 'has' : ''}">${DF(d, { weekday: 'short' })}<b>${+d.slice(8)}</b></button>`).join('');
     const head = `<header class="wk"><div class="in"><img class="logo" src="logo.svg" alt="Outfitster" width="60" height="60"><h1>${sel === t ? 'Hoy' : sel === L.add(t, 1) ? 'Mañana' : cap(DF(sel, { weekday: 'long' }))}</h1><p>${cap(DF(sel, { weekday: 'long', day: 'numeric', month: 'long' }))}</p><div class="week">${wk}</div></div></header>`;
-    if (!S.items.length) return head + empty();
+    if (!S.items.length) return head + (S.drafts.length ? pend() : empty());
     const P = plan(sel), main = P.filter(s => s.e), day = P.filter(s => !s.e), minor = slots(sel).filter(s => s.e && !s.occ);
-    return head + [...main, ...day].map(lookHTML).join('') + (minor.length ? `<div class="in">${minor.map(s => `<div class="minor"><span>${esc(s.e.title)}<small>${esc(s.e.time)} Sirve el conjunto del día.</small></span>${btn('pickocc', 'Pide otro', 'occ', s.k)}</div>`).join('')}</div>` : '');
+    return head + pend() + [...main, ...day].map(lookHTML).join('') + (minor.length ? `<div class="in">${minor.map(s => `<div class="minor"><span>${esc(s.e.title)}<small>${esc(s.e.time)} Sirve el conjunto del día.</small></span>${btn('pickocc', 'Pide otro', 'occ', s.k)}</div>`).join('')}</div>` : '');
   },
   armario() {
     const n = S.items.length, on = Object.values(F).flat().length;
-    if (!n) return `<header><div class="in"><h1>Armario</h1></div></header>` + empty();
+    if (!n) return `<header><div class="in"><h1>Armario</h1></div></header>` + (S.drafts.length ? pend() : empty());
     const act = Object.entries(F).flatMap(([g, v]) => g === 'cat' ? [] : v.map(k => btn('unf', esc(FN[g].o[k] || k) + ' ×', 'chip on', g + '|' + k)));
-    return `<header><div class="in top"><h1>Armario</h1>${picks ? btn('pickoff', 'Cancelar', 'btn line') : btn('pickon', 'Seleccionar', 'btn line')}</div></header><div class="in pad">
+    return `<header><div class="in top"><h1>Armario</h1>${picks ? btn('pickoff', 'Cancelar', 'btn line') : btn('pickon', 'Seleccionar', 'btn line')}</div></header>${pend()}<div class="in pad">
     <div class="find"><input type="search" id="q" placeholder="Buscar: jersey azul, lino…" aria-label="Buscar prendas" value="${esc(q)}">${btn('filters', on ? 'Filtros ' + on : 'Filtros', 'btn')}</div>
     <div class="chips">${chip('fall', '', 'Todo', !F.cat.length)}${Object.keys(CATS).map(c => chip('fcat', c, CATS[c], F.cat.includes(c))).join('')}</div>${act.length ? `<div class="wrap act">${act.join('')}</div>` : ''}
     <div id="grid">${grid()}</div></div>${picks ? `<div class="bar">${btn('pickdel', picks.sure ? 'Sí, eliminar ' + picks.ids.size : 'Eliminar ' + picks.ids.size, 'btn danger')}</div>` : ''}`;
@@ -180,8 +180,8 @@ const V = {
     const T = { '': 'Según el mes', frio: 'Frío', templado: 'Templado', calor: 'Calor' };
     return `<header><div class="in"><h1>Ajustes</h1><p>Tus fotos y datos se guardan solo en este dispositivo.</p></div></header><div class="in">
     <div class="sec"><h2>Tu día a día</h2><p>Qué sueles necesitar cuando no hay planes.</p><div class="two"><div><label class="l" for="s-lab">De lunes a viernes</label><select id="s-lab" data-s="lab">${opt(OCCN, S.set.lab)}</select></div><div><label class="l" for="s-fin">Fin de semana</label><select id="s-fin" data-s="fin">${opt(OCCN, S.set.fin)}</select></div></div><fieldset><legend>Temperatura</legend><div class="wrap">${Object.entries(T).map(([k, n]) => btn('temp', n, 'chip', k).replace('>', ` aria-pressed="${S.set.temp === k}">`)).join('')}</div></fieldset></div>
-    <div class="sec"><h2>Copia de seguridad</h2><p>${S.set.backupAt ? 'Última copia: ' + new Date(S.set.backupAt).toLocaleDateString('es') + '.' : 'Aún no has hecho ninguna.'} Si borras la app del iPhone se borra tu armario, así que guarda una copia en Archivos de vez en cuando.</p><div class="row">${framed ? '' : btn('export', 'Guardar copia', 'btn')}${btn('import', 'Recuperar copia', 'btn line')}</div></div>
-    <p class="note" style="padding-bottom:20px">Outfitster 1.3. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
+    <div class="sec"><h2>Copia de seguridad</h2><p>${S.set.backupAt ? 'Última copia: ' + new Date(S.set.backupAt).toLocaleDateString('es') + '.' : 'Aún no has hecho ninguna.'} Si borras la app del iPhone se borra tu armario, así que guarda una copia en Archivos de vez en cuando.${S.drafts.length ? ' Lo que está por confirmar no entra en la copia.' : ''}</p><div class="row">${framed ? '' : btn('export', 'Guardar copia', 'btn')}${btn('import', 'Recuperar copia', 'btn line')}</div></div>
+    <p class="note" style="padding-bottom:20px">Outfitster 1.4. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
   }
 };
 const empty = () => `<div class="in empty"><img src="logo.svg" alt="" width="150" height="150"><h2>Tu armario está vacío</h2><p>Haz una foto a cada prenda, extendida sobre un fondo liso. Outfitster reconoce qué es y tú solo lo confirmas. También bolsos, joyas y complementos.</p>${btn('add', 'Añadir la primera', 'btn pop')}</div>`;
@@ -205,7 +205,7 @@ function render() {
   if (sel < today()) sel = today();
   main.innerHTML = (framed ? '<div class="flash"><div class="in">Vista previa. Lo que guardes aquí no pasa a la app instalada.</div></div>' : '') + V[view]();
   const cs = $('.chips'), on = cs?.querySelector('[aria-pressed=true]'); if (on) cs.scrollLeft = on.offsetLeft - (cs.clientWidth - on.offsetWidth) / 2;
-  const tab = k => `<button type="button" data-a="go" data-v="${k}"${k === view ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${NAMES[k]}</button>`;
+  const tab = k => `<button type="button" data-a="go" data-v="${k}"${k === view ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${NAMES[k]}${k === 'armario' && S.drafts.length ? `<u>${S.drafts.length}</u>` : ''}</button>`;
   $('#nav').innerHTML = tab('hoy') + tab('armario') + `<button type="button" class="plus" data-a="add" aria-label="Añadir prenda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>` + tab('agenda') + tab('ajustes');
 }
 let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3600); };
@@ -213,10 +213,9 @@ const show = (title, html) => { sheet.innerHTML = `<div class="in"><div class="h
 const close = () => sheet.close();
 
 // ---------- Ficha de prenda ----------
-let ed = null, queue = [], total = 0, run = 0, added = 0;
+let ed = null;
 const WARMN = { 1: 'Fresca', 2: 'Normal', 3: 'Abriga' };
 const press = (a, o, v) => Object.entries(o).map(([k, n]) => chip(a, k, n, Array.isArray(v) ? v.includes(k) : String(v) === k)).join('');
-const step = () => total > 1 ? ` ${total - queue.length} de ${total}` : '';
 const shot = i => `<div class="shot" style="--c:${COLORS[i.color]?.[1] || '#999'}">${pic(i)}</div>`;
 function editor() {
   const top = sheet.open ? sheet.scrollTop : 0, i = ed.i, c = ed.cat, cf = ed.conf || {}, subs = Object.fromEntries(Object.entries(SUBS).filter(([, s]) => s[0] === c).map(([k, s]) => [k, s[1]]));
@@ -226,33 +225,76 @@ function editor() {
   if (i.sub) R.push(['size', 'Talla', esc(i.size || ''), () => `<label class="l full" for="e-size">Escríbela o elige una</label><input type="text" id="e-size" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Por ejemplo, 32/34" value="${esc(i.size || '')}">` + L.sizes(c, i.sub).map(k => chip('esize', k, k, k === i.size)).join('')]);
   if (i.sub) R.push(['mat', 'Material', MATS[i.mat], () => press('emat', MATS, i.mat)], ['sea', 'Época', i.sea.length === 4 ? 'Todo el año' : [...i.sea].map(s => SEAS[s]).join(', '), () => press('esea', SEAS, [...i.sea])],
     ['pat', 'Estampado', PATS[i.pat], () => press('epat', PATS, i.pat)], ['sty', 'Estilo', STY[sty(i)], () => press('eform', STY, sty(i))], ['warm', 'Abrigo', WARMN[i.warm], () => press('ewarm', WARMN, i.warm)]);
-  show(ed.isNew ? 'Revisa la prenda' + step() : esc(label(i)), `${shot(i)}
-  <div class="row mid">${i.auto ? btn('cut', i.cut ? 'Ver foto original' : 'Quitar fondo', 'btn line') : ''}${ed.isNew ? '' : chip('eflag', 'fav', 'Favorita', i.fav) + chip('eflag', 'wash', 'Lavando', i.wash)}</div>
-  ${ed.isNew ? `<p class="hint">${ed.fail ? 'No he podido analizar la foto. Elige tú los datos.' : 'He rellenado esto a partir de la foto. Toca lo que no cuadre para cambiarlo.'}</p>` : ''}
+  show(ed.isNew ? 'Revisa la prenda' : esc(label(i)), `${shot(i)}
+  <div class="row mid">${i.auto || i.cut ? btn('cut', i.cut ? 'Ver foto original' : 'Quitar fondo', 'btn line') : ''}${ed.isNew ? '' : chip('eflag', 'fav', 'Favorita', i.fav) + chip('eflag', 'wash', 'Lavando', i.wash)}</div>
+  ${ed.isNew ? `<p class="hint">${rev.done + S.drafts.length > 1 ? `<b>${rev.done + 1} de ${rev.done + S.drafts.length}.</b> ` : ''}${ed.fail ? 'No he podido analizar la foto. Elige tú los datos.' : 'He rellenado esto a partir de la foto. Toca lo que no cuadre para cambiarlo.'}</p>` : ''}
   <div class="rows">${R.map(([k, n, v, o]) => { const op = ed.open === k; return `<div class="fld"><button type="button" data-a="eopen" data-v="${k}" aria-expanded="${op}"><span>${n}</span><b id="v-${k}">${v || (k === 'size' ? 'Añadir' : 'Elegir')}</b>${cf[k] < ({ mat: .5, pat: .5 }[k] || .6) ? '<em>Compruébalo</em>' : ''}</button>${op ? `<div class="wrap">${o()}</div>` : ''}</div>`; }).join('')}</div>
   ${i.sub ? `<label class="l" for="e-name" style="margin-top:18px">Nombre, si quieres</label><input type="text" id="e-name" maxlength="50" autocomplete="off" value="${esc(i.name || '')}">` : ''}
-  ${ed.isNew ? '' : `<div class="kill">${btn('del', ed.sure ? 'Sí, eliminar para siempre' : 'Eliminar prenda', 'btn danger')}${ed.sure ? btn('delno', 'No eliminar', 'btn line') : ''}</div>`}
-  <div class="foot row">${ed.isNew && total > 1 ? btn('skip', 'Saltar', 'btn line') : ''}<button type="button" class="btn pop" data-a="esave"${i.sub ? '' : ' disabled'}>${ed.isNew ? 'Confirmar y añadir' : 'Guardar cambios'}</button></div>`);
+  ${ed.isNew ? `<div class="kill">${btn('drop', 'Descartar esta foto', 'btn danger')}</div>` : `<div class="kill">${btn('del', ed.sure ? 'Sí, eliminar para siempre' : 'Eliminar prenda', 'btn danger')}${ed.sure ? btn('delno', 'No eliminar', 'btn line') : ''}</div>`}
+  <div class="foot row">${ed.isNew && S.drafts.length > 1 ? btn('skip', 'Más tarde', 'btn line') : ''}<button type="button" class="btn pop" data-a="esave"${i.sub ? '' : ' disabled'}>${ed.isNew ? 'Confirmar y añadir' : 'Guardar cambios'}</button></div>`);
   sheet.scrollTop = top;
 }
-async function nextPhoto() {
-  const f = queue.shift(), me = ++run; if (!f) { const n = added; added = 0; ed = null; view = 'armario'; close(); touch(); if (n) toast(n === 1 ? 'Prenda añadida.' : n + ' prendas añadidas.'); return; }
-  show('Abriendo la foto', '<p role="status">Un momento…</p>');
-  let p; try { p = await photo(f); } catch { if (me === run) { toast('No se ha podido abrir una de las fotos.'); nextPhoto(); } return; }
-  if (me !== run) return;
-  const { px, tones, ...img } = p, i = { color: tones.main, id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: Date.now(), ...img };
-  ed = { isNew: true, cat: '', i, open: '', busy: true };
-  show('Analizando la prenda' + step(), `<div class="scan">${shot(i)}</div><p id="prog" class="hint" role="status">Mirando qué es, de qué color y de qué material…</p><div class="foot row">${btn('manual', 'Rellenar a mano', 'btn line')}</div>`);
-  onProgress = v => { const e = $('#prog'); if (e) e.textContent = v < 1 ? `Descargando el reconocimiento: ${Math.round(v * 100)} % de 57 MB. Solo se hace la primera vez.` : 'Preparando el reconocimiento…'; };
-  let g = null; try { g = await recognise(px); } catch {}
-  if (me !== run || !ed?.busy || ed.i !== i) return;
-  ed.busy = false;
-  if (g) { const { conf, ...d } = g; Object.assign(i, d); ed.conf = conf;  ed.cat = SUBS[i.sub][0]; if (i.mat === 'vaquero' && ['azul', 'marino', 'celeste', 'gris'].includes(i.color)) i.color = 'denim';
-    if (tones.many && i.pat !== 'liso') conf.color = 0; // puede ser multicolor: lo decide la persona
+// ---------- Lote de fotos: primero se guardan, luego se analizan y al final se confirman ----------
+// Lo pendiente vive en la base de datos con draft: 1, así que no se pierde al cerrar la app
+const job = { reading: 0, busy: false, dl: 0, err: false }, rev = { done: 0, later: new Set() };
+const left = () => S.drafts.filter(d => !d.done).length;
+const inBatch = () => sheet.open && !!$('#batch');
+async function intake(files) {
+  job.reading += files.length; rev.done = 0; rev.later.clear(); batchSheet(); let bad = 0;
+  navigator.storage?.persist?.().catch(() => {});
+  for (const f of files) {
+    try {
+      const { tones, ...p } = await photo(f), d = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: Date.now(), draft: 1, color: tones.main, many: tones.many, ...p };
+      await putItem(d); S.drafts.push(d);
+    } catch { bad++; }
+    job.reading--; batchSheet();
   }
-  else { ed.fail = true; ed.open = 'cat'; }
-  editor();
+  analyse(); // con todas ya guardadas: si se cierra la app, no se pierde ninguna
+  if (bad) toast(bad === 1 ? 'Una foto no se ha podido abrir o guardar.' : bad + ' fotos no se han podido abrir o guardar.');
+  if (!S.drafts.length) close();
+  render();
 }
+async function analyse() {
+  if (job.busy) return; job.busy = true; job.err = false; let lock = null;
+  try { lock = await navigator.wakeLock?.request('screen'); } catch {}
+  onProgress = v => { job.dl = v; batchSheet(); };
+  for (let d; d = S.drafts.find(x => !x.done);) {
+    let g; try { const im = await loadImg(d.img), c = canvas(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0); g = await recognise(square(c)); }
+    catch { job.err = true; break; }
+    if (d.done || !S.drafts.includes(d)) continue;
+    const { conf, ...v } = g; Object.assign(d, v, { conf, done: 1 });
+    if (d.mat === 'vaquero' && ['azul', 'marino', 'celeste', 'gris'].includes(d.color)) d.color = 'denim';
+    if (d.many && d.pat !== 'liso') conf.color = 0; // puede ser multicolor: lo decide la persona
+    await putItem(d).catch(trouble); job.dl = 0; batchSheet();
+  }
+  job.busy = false; lock?.release?.().catch(() => {});
+  if (inBatch()) { if (!job.err && !job.reading && !left() && S.drafts.length) review(); else batchSheet(); } else if (!sheet.open) render();
+}
+// Pantalla del análisis; solo se redibuja si ya está abierta o si se pide
+function batchSheet(force) {
+  if (!force && sheet.open && !inBatch()) return;
+  if (!force && !sheet.open && !job.reading) return;
+  if (!force && job.hidden) return;
+  if (force) job.hidden = false;
+  const rd = job.reading > 0, n = rd ? S.drafts.length : S.drafts.length - left(), all = S.drafts.length + job.reading, top = sheet.scrollTop;
+  const msg = rd ? 'Guardando las fotos en el móvil. No cierres la app todavía.' : job.err ? 'No he podido cargar el reconocimiento. Comprueba la conexión y vuelve a intentarlo.' : job.dl && job.dl < 1 ? `Descargando el reconocimiento: ${Math.round(job.dl * 100)} % de 57 MB. Solo se hace la primera vez.` : 'Deja la app abierta mientras tanto. Después confirmas las prendas una a una.';
+  show(all === 1 ? 'Analizando la prenda' : rd ? 'Guardando las fotos' : 'Analizando las fotos', `<div id="batch"><p class="big" role="status"><b>${n}</b> de ${all}</p><div class="meter"><i style="width:${all ? Math.round(n / all * 100) : 0}%"></i></div><p class="hint">${msg}</p>
+  <div class="thumbs">${S.drafts.map(d => `<span class="${d.done ? 'ok' : ''}"><img src="${esc(d.cut || d.img)}" alt=""></span>`).join('')}${'<span></span>'.repeat(job.reading)}</div></div>
+  <div class="foot row">${job.err ? btn('manual', 'Rellenar a mano', 'btn line') + btn('retry', 'Reintentar', 'btn pop') : rd ? '' : n ? btn('review', n === 1 ? 'Revisar la que está lista' : `Revisar ya ${n}`, 'btn pop') : btn('manual', 'Rellenar a mano', 'btn line')}</div>`);
+  sheet.scrollTop = top;
+}
+function review() {
+  const d = S.drafts.find(x => x.done && !rev.later.has(x.id));
+  if (!d) {
+    ed = null; if (left() && !job.err) return batchSheet(true);
+    const n = rev.done; rev.done = 0; rev.later.clear(); if (n) view = 'armario'; close(); touch(); if (n) toast(n === 1 ? 'Prenda añadida.' : n + ' prendas añadidas.'); return;
+  }
+  ed = { isNew: true, i: { ...d }, cat: d.sub ? SUBS[d.sub][0] : d.cat || '', conf: { ...d.conf }, fail: !!d.fail, open: d.sub ? '' : 'cat' };
+  editor(); sheet.scrollTop = 0;
+}
+const pend = () => S.drafts.length ? `<div class="in"><button type="button" class="pend" data-a="pending"><span><b>${S.drafts.length === 1 ? '1 prenda por confirmar' : S.drafts.length + ' prendas por confirmar'}</b><small>${left() ? job.busy ? 'Analizando las fotos…' : 'Faltan fotos por analizar' : S.drafts.length === 1 ? 'Ya está analizada' : 'Ya están analizadas'}</small></span><em>Revisar</em></button></div>` : '';
+// Al cerrar la ficha se guardan los cambios hechos en lo que estaba sin confirmar
+function keepDraft() { if (!ed?.isNew) return; const n = S.drafts.findIndex(d => d.id === ed.i.id); if (n < 0) return; S.drafts[n] = { ...ed.i, cat: ed.cat, conf: ed.conf }; putItem(S.drafts[n]).catch(trouble); }
 
 // ---------- Calendario ----------
 const CALERR = { falta: 'GitHub aún no publica tu calendario. Guarda este mismo enlace como secreto y vuelve a probar en unos minutos.', clave: 'Este enlace no coincide con el que guardaste en GitHub. Copia el mismo en los dos sitios.' };
@@ -286,7 +328,10 @@ const planFor = k => plan(k.slice(0, 10)).find(s => s.k === k);
 const learn = (e, occ) => { e.occ = occ; S.set.learned[L.norm(e.title).trim()] = occ; delete S.plans[e.date + '|' + e.id]; save('events', 'set', 'plans'); };
 const A = {
   go(v) { view = v; picks = null; if (v === 'hoy') sel = today(); render(); scrollTo(0, 0); }, day(v) { sel = v; render(); }, close() { close(); },
-  add() { $('#file').click(); }, icsfile() { $('#ics').click(); }, import() { $('#backup').click(); },
+  add() { show('Añadir al armario', `<div class="ways">${btn('gallery', '<b>Elegir de la galería</b><small>Una o muchas a la vez. Las analizo todas y luego las confirmas una a una.</small>')}${btn('camera', '<b>Hacer una foto</b><small>De una prenda, un bolso, una joya o un complemento.</small>')}</div><p class="hint">Mejor una sola prenda en cada foto, sobre un fondo liso.</p>`); },
+  gallery() { $('#file').click(); }, camera() { $('#cam').click(); },
+  pending() { rev.done = 0; rev.later.clear(); if (left() && !job.busy) analyse(); if (S.drafts.some(d => d.done)) review(); else batchSheet(true); }, review() { review(); }, retry() { analyse(); batchSheet(true); },
+  async drop() { const id = ed.i.id; try { await tx('items', 'readwrite', s => s.delete(id)); } catch { return trouble(); } S.drafts = S.drafts.filter(d => d.id !== id); ed = null; review(); }, icsfile() { $('#ics').click(); }, import() { $('#backup').click(); },
   next(k) { const s = planFor(k); S.plans[k] = { n: s.n === undefined ? 1 : s.n + 1 }; if (s.of === 1) toast('Con estas prendas solo sale un conjunto.'); save('plans'); touch(); },
   ok(k) { S.plans[k] = { ids: planFor(k).ids, ok: true }; save('plans'); touch(); toast('Apuntado. No lo repetiré en unos días.'); },
   unok(k) { S.plans[k] = { ids: S.plans[k].ids }; save('plans'); touch(); },
@@ -298,7 +343,7 @@ const A = {
   occ(v) { const [id, o] = v.split('|'); learn(S.events.find(e => e.id === id), o); touch(); },
   pickocc(k) { const e = S.events.find(e => k.endsWith('|' + e.id)); if (e) return evSheet(e); const d = k.slice(0, 10); show('Plan del día', `<label class="l" for="d-occ">¿Para qué te vistes?</label><select id="d-occ" data-day="${d}">${opt(OCCN, dayOcc(d))}</select>`); },
   temp(v) { S.set.temp = v; save('set'); touch(); },
-  edit(v) { const i = S.items.find(x => x.id === v); run++; total = 0; ed = { i: { ...i, sea: i.sea || 'pvoi', pat: i.pat || 'liso', mat: i.mat || SUBS[i.sub][6].split(' ')[0] }, cat: L.cat(i), open: '' }; editor(); sheet.scrollTop = 0; },
+  edit(v) { const i = S.items.find(x => x.id === v); ed = { i: { ...i, sea: i.sea || 'pvoi', pat: i.pat || 'liso', mat: i.mat || SUBS[i.sub][6].split(' ')[0] }, cat: L.cat(i), open: '' }; editor(); sheet.scrollTop = 0; },
   eopen(v) { ed.open = ed.open === v ? '' : v; editor(); },
   ecat(v) { ed.cat = v; delete ed.conf?.cat; if (ed.i.sub && SUBS[ed.i.sub][0] !== v) delete ed.i.sub; ed.open = ed.i.sub ? '' : 'sub'; editor(); },
   esub(v) { const m = SUBS[v][6].split(' '), i = ed.i; if (!m.includes(i.mat)) i.mat = m[0]; Object.assign(i, { sub: v, pat: i.pat || 'liso' }, L.defaults(v, i.mat)); delete ed.conf?.sub; ed.open = ''; editor(); },
@@ -306,17 +351,18 @@ const A = {
   ecol(v) { delete ed.conf?.color; ed.i.color = v; ed.open = ''; editor(); }, emat(v) { ed.i.mat = v; delete ed.conf?.mat; Object.assign(ed.i, L.defaults(ed.i.sub, v)); ed.open = ''; editor(); },
   esea(v) { const s = ed.i.sea.includes(v) ? ed.i.sea.replace(v, '') : ed.i.sea + v; if (s) ed.i.sea = [...'pvoi'].filter(x => s.includes(x)).join(''); editor(); },
   epat(v) { ed.i.pat = v; delete ed.conf?.pat; ed.open = ''; editor(); }, eform(v) { ed.i.formal = +v; ed.open = ''; editor(); }, ewarm(v) { ed.i.warm = +v; ed.open = ''; editor(); }, eflag(v) { ed.i[v] = !ed.i[v]; editor(); },
-  cut() { ed.i.cut = ed.i.cut ? '' : ed.i.auto; editor(); }, skip() { nextPhoto(); }, manual() { ed.busy = false; ed.open = 'cat'; ed.fail = false; editor(); }, delno() { ed.sure = false; editor(); },
+  cut() { const i = ed.i; if (i.cut) { i.auto = i.cut; i.cut = ''; } else { i.cut = i.auto; i.auto = ''; } editor(); }, skip() { keepDraft(); rev.later.add(ed.i.id); ed = null; review(); },
+  manual() { for (const d of S.drafts) if (!d.done) { Object.assign(d, { done: 1, fail: 1 }); putItem(d).catch(trouble); } job.err = false; review(); }, delno() { ed.sure = false; editor(); },
   filters() { filterSheet(); }, fall() { F.cat = []; F.sub = []; render(); }, fcat(v) { F.cat = F.cat.includes(v) ? [] : [v]; F.sub = F.sub.filter(s => !F.cat.length || F.cat.includes(SUBS[s][0])); render(); },
   ftog(v) { const [g, k] = v.split('|'); F[g] = F[g].includes(k) ? F[g].filter(x => x !== k) : [...F[g], k]; render(); filterSheet(); }, unf(v) { const [g, k] = v.split('|'); F[g] = F[g].filter(x => x !== k); render(); },
   fclear() { for (const g in F) F[g] = []; q = ''; close(); render(); },
   pickon() { picks = { ids: new Set() }; render(); }, pickoff() { picks = null; render(); }, pick(v) { picks.sure = false; picks.ids.has(v) ? picks.ids.delete(v) : picks.ids.add(v); render(); },
   async pickdel() { if (!picks.ids.size) return toast('Toca las prendas que quieras eliminar.'); if (!picks.sure) { picks.sure = true; return render(); } const ids = [...picks.ids]; try { for (const id of ids) { await tx('items', 'readwrite', s => s.delete(id)); S.items = S.items.filter(x => x.id !== id); } picks = null; toast(ids.length === 1 ? 'Prenda eliminada.' : ids.length + ' prendas eliminadas.'); } catch { trouble(); } touch(); },
   async esave() {
-    const i = { ...ed.i }, fresh = ed.isNew; if (!i.sub) return;
+    const { draft, done, conf, many, fail, cat, ...i } = ed.i, fresh = ed.isNew; if (!i.sub) return; if (fresh) i.at = Date.now();
     try { await putItem(i); } catch { return trouble(); }
     const n = S.items.findIndex(x => x.id === i.id); n < 0 ? S.items.push(i) : S.items[n] = i; cache = null;
-    if (fresh) { added++; navigator.storage?.persist?.().catch(() => {}); return nextPhoto(); }
+    if (fresh) { rev.done++; S.drafts = S.drafts.filter(d => d.id !== i.id); ed = null; return review(); }
     ed = null; close(); touch();
   },
   async del() { if (!ed.sure) { ed.sure = true; return editor(); } const id = ed.i.id; try { await tx('items', 'readwrite', s => s.delete(id)); } catch { return trouble(); } S.items = S.items.filter(x => x.id !== id); ed = null; close(); touch(); toast('Prenda eliminada.'); },
@@ -344,7 +390,7 @@ document.addEventListener('change', async e => {
   if (t.dataset.s) { S.set[t.dataset.s] = t.value; save('set'); touch(); }
   if (t.dataset.ev) { learn(S.events.find(x => x.id === t.dataset.ev), t.value); close(); touch(); }
   if (t.dataset.day) { S.plans[t.dataset.day + '|occ'] = t.value; delete S.plans[t.dataset.day + '|dia']; save('plans'); close(); touch(); }
-  if (t.id === 'file') { queue = [...t.files]; total = queue.length; added = 0; t.value = ''; if (total) nextPhoto(); }
+  if (t.id === 'file' || t.id === 'cam') { const f = [...t.files]; t.value = ''; if (f.length) { close(); job.hidden = false; setTimeout(() => intake(f)); } }
   if (t.id === 'ics' && t.files[0]) { const li = L.parseICS(await t.files[0].text(), today(), L.add(today(), 60)); t.value = ''; merge('ics', li); save('events'); close(); touch(); toast(li.length ? li.length + ' planes leídos.' : 'El archivo no tiene planes en los próximos 60 días.'); }
   if (t.id === 'backup' && t.files[0]) {
     try {
@@ -357,7 +403,7 @@ document.addEventListener('change', async e => {
     } catch { t.value = ''; toast('Ese archivo no es una copia de Outfitster.'); }
   }
 });
-sheet.addEventListener('close', () => { run++; if (ed || queue.length) { ed = null; queue = []; touch(); } });
+sheet.addEventListener('close', () => { if (sheet.open) return; if ($('#batch')) job.hidden = true; keepDraft(); if (ed || S.drafts.length) { ed = null; touch(); } });
 sheet.addEventListener('click', e => { if (e.target === sheet) close(); });
 
 // ---------- Arranque y actualización automática ----------
@@ -377,7 +423,8 @@ async function fresh() {
   // Versiones anteriores guardaban ropa de ejemplo: fuera
   for (const i of S.items.filter(i => i.demo || !i.img)) await tx('items', 'readwrite', s => s.delete(i.id)).catch(() => {});
   S.items = S.items.filter(i => !i.demo && i.img);
-  render(); fresh();
+  S.drafts = S.items.filter(i => i.draft); S.items = S.items.filter(i => !i.draft);
+  render(); fresh(); if (left()) analyse();
   document.addEventListener('visibilitychange', fresh); setInterval(fresh, 6e5);
   if (!framed && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
