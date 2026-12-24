@@ -151,7 +151,7 @@ const V = {
   },
   agenda() {
     const li = S.events.filter(e => e.date >= today()).sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1).slice(0, 60);
-    return `<header><div class="in top"><div><h1>Agenda</h1><p>${S.set.cal ? (S.set.calAt ? 'Calendario leído a las ' + new Date(S.set.calAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) : 'Calendario pendiente de leer') : 'Sin calendario conectado'}</p></div>${btn('newev', 'Añadir plan', 'btn pop')}</div></header><div class="in">
+    return `<header><div class="in top"><div><h1>Agenda</h1><p>${S.set.cal ? (S.set.calAt ? 'Calendario actualizado el ' + new Date(S.set.calAt).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Calendario pendiente de leer') : 'Sin calendario conectado'}</p></div>${btn('newev', 'Añadir plan', 'btn pop')}</div></header><div class="in">
     ${S.set.cal ? `<div class="row" style="padding-top:16px">${btn('sync', 'Leer ahora', 'btn line')}${btn('cal', 'Cambiar enlace', 'x')}</div>` : `<div class="sec"><h2>Conecta tu calendario</h2><p>Google, Apple u Outlook. La app lee los planes y prepara la ropa para cada uno.</p>${btn('cal', 'Conectar calendario', 'btn')}</div>`}
     ${li.length ? li.map(e => { const o = occOf(e); return `<button type="button" class="ev" data-a="ev" data-v="${esc(e.id)}"><time>${cap(DF(e.date, { weekday: 'short' }))}<b>${+e.date.slice(8)}</b>${DF(e.date, { month: 'short' })}</time><span>${esc(e.title)}<small>${esc([e.time, o.occ ? OCC[o.occ].n + (o.sure ? '' : ' (por confirmar)') : 'Sin ropa especial'].filter(Boolean).join(' · '))}</small></span></button>`; }).join('') : '<p class="note">No hay planes próximos. Prueba a escribir «Cena de Navidad de empresa el viernes a las 21:00».</p>'}</div>`;
   },
@@ -195,23 +195,27 @@ async function nextPhoto() {
 }
 
 // ---------- Calendario ----------
-const CALERR = { enlace: 'Ese enlace no es de Google, Apple ni Outlook. Copia la dirección que termina en .ics.', acceso: 'El calendario no deja leer ese enlace. Comprueba que es la dirección secreta en formato iCal.', formato: 'El enlace no devuelve un calendario. Copia la dirección que termina en .ics.', red: 'El calendario tarda en responder. Prueba otra vez en un rato.' };
+const CALERR = { falta: 'GitHub aún no publica tu calendario. Guarda este mismo enlace como secreto y vuelve a probar en unos minutos.', clave: 'Este enlace no coincide con el que guardaste en GitHub. Copia el mismo en los dos sitios.' };
+// La clave sale del enlace. Debe coincidir con seal() en scripts/calendario.mjs
+const calKey = async u => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode('armario-calendario:' + u.trim().replace(/^webcals?:/i, 'https:'))), 'AES-GCM', false, ['decrypt']);
 const merge = (src, list) => { const keep = S.events.filter(e => e.src !== src && e.date >= L.add(today(), -30)), old = Object.fromEntries(S.events.map(e => [e.id, e])), ids = new Set(keep.map(e => e.id)); for (const e of list) if (!ids.has(e.id)) { ids.add(e.id); keep.push(old[e.id]?.occ !== undefined ? { ...e, occ: old[e.id].occ } : e); } S.events = keep; };
 let syncing = false;
 async function sync(url = S.set.cal) {
   if (syncing) return ''; syncing = true;
   try {
-    const r = await fetch('/api/calendario', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url, from: L.add(today(), -1) }) });
-    if (!r.ok) { const j = await r.json().catch(() => ({})); return CALERR[j.error] || 'La lectura del calendario no está disponible aquí.'; }
-    if (!(r.headers.get('content-type') || '').includes('text/calendar')) return 'La lectura del calendario no está disponible aquí.';
-    merge('cal', L.parseICS(await r.text(), today(), L.add(today(), 60)).map(e => ({ ...e, src: 'cal' })));
-    S.set.cal = url; S.set.calAt = Date.now(); await save('events', 'set'); return '';
+    const r = await fetch('calendario.bin?' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return CALERR.falta;
+    const b = new Uint8Array(await r.arrayBuffer()); let ics;
+    try { ics = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await calKey(url), b.slice(12))); } catch { return CALERR.clave; }
+    merge('cal', L.parseICS(ics, today(), L.add(today(), 60)).map(e => ({ ...e, src: 'cal' })));
+    S.set.cal = url; S.set.calAt = +ics.match(/^X-LEIDO:(\d+)/)?.[1] || Date.now(); S.set.calTry = Date.now(); await save('events', 'set'); return '';
   } catch { return framed ? 'La conexión funciona en la app instalada, no en esta vista previa.' : 'Sin conexión. Se mantienen los planes ya leídos.'; } finally { syncing = false; }
 }
-const calSheet = () => show('Conectar calendario', `<label class="l" for="c-url">Enlace del calendario (.ics)</label><input type="url" id="c-url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…" value="${esc(S.set.cal)}"><p class="note" id="c-msg" role="status">Este enlace es como una contraseña de lectura: no lo compartas. Se guarda solo en tu móvil.</p>
-  <details open><summary>Google Calendar</summary><ol><li>En un ordenador, abre calendar.google.com.</li><li>Pasa por encima de tu calendario, a la izquierda, pulsa los tres puntos y entra en «Configurar y compartir».</li><li>Baja hasta «Integrar el calendario» y copia la «Dirección secreta en formato iCal».</li><li>Envíatela al móvil y pégala aquí arriba.</li></ol></details>
-  <details><summary>Calendario de Apple</summary><ol><li>En la app Calendario, toca «Calendarios» y la «i» del que quieras.</li><li>Activa «Calendario público» y copia el enlace. Quien tenga ese enlace podrá ver los eventos.</li><li>Pégalo aquí arriba.</li></ol></details>
+const calSheet = () => show('Conectar calendario', `<label class="l" for="c-url">Enlace del calendario (.ics)</label><input type="url" id="c-url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…" value="${esc(S.set.cal)}"><p class="note" id="c-msg" role="status">Este enlace es como una contraseña de lectura: no lo compartas. </p>
+  <details open><summary>Google Calendar</summary><ol><li>En un ordenador, abre calendar.google.com.</li><li>Pasa por encima de tu calendario, a la izquierda, pulsa los tres puntos y entra en «Configurar y compartir».</li><li>Baja hasta «Integrar el calendario» y copia la «Dirección secreta en formato iCal».</li><li>Guárdala en GitHub como se explica abajo y pégala también aquí arriba.</li></ol></details>
+  <details><summary>Calendario de Apple</summary><ol><li>En la app Calendario, toca «Calendarios» y la «i» del que quieras.</li><li>Activa «Calendario público» y copia el enlace. Quien tenga ese enlace podrá ver los eventos.</li><li>Guárdalo en GitHub como se explica abajo y pégalo también aquí arriba.</li></ol></details>
   <details><summary>Outlook</summary><p>En la web de Outlook: Configuración, Calendario, Calendarios compartidos, Publicar un calendario. Copia el enlace ICS.</p></details>
+  <details open><summary>Guardarlo en GitHub</summary><ol><li>Abre <a href="https://github.com/Valjalla/armario-virtual/settings/secrets/actions/new" target="_blank" rel="noopener">secretos del repositorio</a>.</li><li>En «Name» escribe CALENDARIO_URL y en «Secret» pega el enlace. Guarda.</li><li>GitHub lo lee cada hora, más o menos, y lo publica cifrado. Solo se abre con tu enlace.</li></ol></details>
   <details><summary>Tengo un archivo .ics</summary>${btn('icsfile', 'Elegir archivo', 'btn line')}</details>
   <div class="foot row">${S.set.cal ? btn('uncal', 'Desconectar', 'btn line') : ''}${btn('calsave', 'Conectar', 'btn')}</div>`);
 const evSheet = e => show(e ? 'Plan' : 'Nuevo plan', e ? `<h3>${esc(e.title)}</h3><p class="note" style="margin:4px 0 0">${esc([cap(DF(e.date, { weekday: 'long', day: 'numeric', month: 'long' })), e.time, e.place].filter(Boolean).join(' · '))}</p><fieldset><label class="l" for="v-occ">Tipo de plan</label><select id="v-occ" data-ev="${esc(e.id)}"><option value="">Sin ropa especial</option>${opt(OCCN, occOf(e).occ)}</select></fieldset><p class="note">La próxima vez que aparezca un plan con este nombre, usará el mismo tipo.</p>${e.src === 'mano' ? `<div class="foot row">${btn('evdel', 'Eliminar plan', 'btn line', e.id)}</div>` : ''}`
@@ -302,7 +306,7 @@ async function fresh() {
   if (document.visibilityState !== 'visible') return;
   if (booted !== today()) { booted = today(); sel = booted; cache = null; if (!sheet.open) render(); }
   if (framed) return;
-  if (S.set.cal && Date.now() - S.set.calAt > 18e5) { const e = await sync(); if (!e) { cache = null; if (!sheet.open) render(); } }
+  if (S.set.cal && Date.now() - (S.set.calTry || 0) > 9e5) { const e = await sync(); if (!e) { cache = null; if (!sheet.open) render(); } }
   try { const v = (await (await fetch('version.json', { cache: 'no-store' })).json()).v; if (ver === null) ver = v; else if (v !== ver && !sheet.open) location.reload(); } catch {}
 }
 (async () => {

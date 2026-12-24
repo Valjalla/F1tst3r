@@ -1,10 +1,10 @@
 // Primero la red (así siempre abre la última versión) y, sin conexión, la copia guardada.
 const C = 'armario-1', F = ['./', 'index.html', 'app.css', 'logic.js', 'app.js', 'manifest.webmanifest', 'icon-180.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F))); });
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('armario-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname.endsWith('version.json')) return;
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('calendario.bin') || u.pathname.endsWith('version.json')) return;
   e.respondWith((async () => {
     const c = await caches.open(C);
     try {
