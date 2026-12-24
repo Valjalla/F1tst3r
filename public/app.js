@@ -18,7 +18,8 @@ const save = (...ks) => Promise.all(ks.map(k => tx('kv', 'readwrite', s => s.put
 
 const pic = i => `<img class="pic${i.cut ? ' cut' : ''}" src="${esc(i.cut || i.img)}" alt="" loading="lazy" decoding="async">`;
 const label = i => i.name || SUBS[i.sub][1];
-const desc = i => [COLORS[i.color][0], MATS[i.mat]].filter(Boolean).join(', ');
+const desc = i => [COLORS[i.color][0], MATS[i.mat], i.size && 'talla ' + i.size].filter(Boolean).join(', ');
+const dot = k => `<i style="background:${k === 'multi' ? 'conic-gradient(#c4252c,#ecc53a,#2e7a4d,#2f6fd0,#74489a,#c4252c)' : COLORS[k][1]}"></i>`;
 
 // ---------- Fotos ----------
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -30,7 +31,7 @@ async function photo(file) {
     const c = canvas(Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k)), x = c.getContext('2d', { willReadFrequently: true });
     x.drawImage(im, 0, 0, c.width, c.height);
     const px = square(c), img = c.toDataURL('image/jpeg', .84), cut = cutout(c, x);
-    return { px, img, auto: cut?.url || '', cut: cut?.url || '', color: cut?.color || tone(x.getImageData(0, 0, c.width, c.height), null) };
+    return { px, img, auto: cut?.url || '', cut: cut?.url || '', tones: cut?.color || tone(x.getImageData(0, 0, c.width, c.height), null) };
   } finally { URL.revokeObjectURL(u); }
 }
 // La foto entera dentro de un cuadrado de 224 px, que es lo que lee el modelo
@@ -89,20 +90,22 @@ function cutout(c, x) {
   return { url: o.toDataURL('image/png'), color };
 }
 const lab = (r, g, b) => { const f = v => (v /= 255) > .04045 ? ((v + .055) / 1.055) ** 2.4 : v / 12.92, [R, G, B] = [f(r), f(g), f(b)], t = v => v > .008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116, X = t((.4124 * R + .3576 * G + .1805 * B) / .9505), Y = t(.2126 * R + .7152 * G + .0722 * B), Z = t((.0193 * R + .1192 * G + .9505 * B) / 1.089); return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
-const LABS = Object.entries(COLORS).filter(([k]) => k !== 'dorado' && k !== 'plata').map(([k, c]) => [k, lab(...[1, 3, 5].map(n => parseInt(c[1].slice(n, n + 2), 16)))]);
+const LABS = Object.entries(COLORS).filter(([k]) => !['dorado', 'plata', 'multi'].includes(k)).map(([k, c]) => [k, lab(...[1, 3, 5].map(n => parseInt(c[1].slice(n, n + 2), 16)))]);
 function tone(im, out) {
   const v = {}, { width: w, height: h, data: d } = im;
-  for (let j = (h * .15) | 0; j < h * .85; j += 5) for (let i = (w * .2) | 0; i < w * .8; i += 5) {
+  const m0 = out ? 0 : .27; // sin recorte, solo el centro, para no contar el fondo
+  for (let j = (h * (out ? 0 : .22)) | 0; j < h * (out ? 1 : .78); j += 4) for (let i = (w * m0) | 0; i < w * (1 - m0); i += 4) {
     const p = j * w + i; if (out && out[p]) continue;
-    const c = lab(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]); let m = 1e9, n;
-    for (const [k, l] of LABS) { const e = Math.hypot((c[0] - l[0]) * .7, c[1] - l[1], c[2] - l[2]); if (e < m) { m = e; n = k; } }
+    const c = lab(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]); let m = 1e9, n; const ch = Math.hypot(c[1], c[2]), tint = ch > 11 && c[0] > 30 && c[0] < 88;
+    for (const [k, l] of LABS) { if (tint && (k === 'gris' || k === 'negro' || ch > 16 && k === 'blanco')) continue; const e = Math.hypot((c[0] - l[0]) * .7, c[1] - l[1], c[2] - l[2]); if (e < m) { m = e; n = k; } }
     v[n] = (v[n] || 0) + 1;
   }
-  return Object.entries(v).sort((a, b) => b[1] - a[1])[0]?.[0] || 'gris';
+  const all = Object.values(v).reduce((a, b) => a + b, 0) || 1; for (const k in v) v[k] /= all;
+  return { main: Object.entries(v).sort((a, b) => b[1] - a[1])[0]?.[0] || 'gris', many: L.multi(v) };
 }
 
 // ---------- Planes ----------
-let view = 'hoy', sel = today(), picks = null, q = '', F = { cat: [], sub: [], color: [], mat: [], sea: [], pat: [], sty: [], st: [] }, cache = null, booted = today();
+let view = 'hoy', sel = today(), picks = null, q = '', F = { cat: [], sub: [], color: [], size: [], mat: [], sea: [], pat: [], sty: [], st: [] }, cache = null, booted = today();
 const temp = d => S.set.temp || (m => m >= 11 || m <= 3 ? 'frio' : m >= 6 && m <= 9 ? 'calor' : 'templado')(+d.slice(5, 7));
 const occOf = e => e.occ !== undefined ? { occ: own(OCC, e.occ) ? e.occ : null, sure: true, alt: [] } : L.classify(e, S.set.learned);
 const evs = d => S.events.filter(e => e.date === d).sort((a, b) => a.time < b.time ? -1 : 1);
@@ -161,7 +164,7 @@ const V = {
   armario() {
     const n = S.items.length, on = Object.values(F).flat().length;
     if (!n) return `<header><div class="in"><h1>Armario</h1></div></header>` + empty();
-    const act = Object.entries(F).flatMap(([g, v]) => g === 'cat' ? [] : v.map(k => btn('unf', FN[g].o[k] + ' ×', 'chip on', g + '|' + k)));
+    const act = Object.entries(F).flatMap(([g, v]) => g === 'cat' ? [] : v.map(k => btn('unf', esc(FN[g].o[k] || k) + ' ×', 'chip on', g + '|' + k)));
     return `<header><div class="in top"><h1>Armario</h1>${picks ? btn('pickoff', 'Cancelar', 'btn line') : btn('pickon', 'Seleccionar', 'btn line')}</div></header><div class="in pad">
     <div class="find"><input type="search" id="q" placeholder="Buscar: jersey azul, lino…" aria-label="Buscar prendas" value="${esc(q)}">${btn('filters', on ? 'Filtros ' + on : 'Filtros', 'btn')}</div>
     <div class="chips">${chip('fall', '', 'Todo', !F.cat.length)}${Object.keys(CATS).filter(c => S.items.some(i => L.cat(i) === c)).map(c => chip('fcat', c, CATS[c], F.cat.includes(c))).join('')}</div>${act.length ? `<div class="wrap act">${act.join('')}</div>` : ''}
@@ -178,7 +181,7 @@ const V = {
     return `<header><div class="in"><h1>Ajustes</h1><p>Tus fotos y datos se guardan solo en este dispositivo.</p></div></header><div class="in">
     <div class="sec"><h2>Tu día a día</h2><p>Qué sueles necesitar cuando no hay planes.</p><div class="two"><div><label class="l" for="s-lab">De lunes a viernes</label><select id="s-lab" data-s="lab">${opt(OCCN, S.set.lab)}</select></div><div><label class="l" for="s-fin">Fin de semana</label><select id="s-fin" data-s="fin">${opt(OCCN, S.set.fin)}</select></div></div><fieldset><legend>Temperatura</legend><div class="wrap">${Object.entries(T).map(([k, n]) => btn('temp', n, 'chip', k).replace('>', ` aria-pressed="${S.set.temp === k}">`)).join('')}</div></fieldset></div>
     <div class="sec"><h2>Copia de seguridad</h2><p>${S.set.backupAt ? 'Última copia: ' + new Date(S.set.backupAt).toLocaleDateString('es') + '.' : 'Aún no has hecho ninguna.'} Si borras la app del iPhone se borra tu armario, así que guarda una copia en Archivos de vez en cuando.</p><div class="row">${framed ? '' : btn('export', 'Guardar copia', 'btn')}${btn('import', 'Recuperar copia', 'btn line')}</div></div>
-    <p class="note" style="padding-bottom:20px">Fitster 1.1.1. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
+    <p class="note" style="padding-bottom:20px">Fitster 1.2. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
   }
 };
 const empty = () => `<div class="in empty"><img src="logo.svg" alt="" width="150" height="150"><h2>Tu armario está vacío</h2><p>Haz una foto a cada prenda, extendida sobre un fondo liso. Fitster reconoce qué es y tú solo lo confirmas.</p>${btn('add', 'Añadir la primera', 'btn pop')}</div>`;
@@ -186,17 +189,18 @@ const empty = () => `<div class="in empty"><img src="logo.svg" alt="" width="150
 const STY = { 1: 'Muy informal', 2: 'Informal', 3: 'Arreglado', 4: 'De vestir', 5: 'De gala' }, sty = i => String(Math.min(5, Math.max(1, Math.round(i.formal)))), nm = (o, n) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v[n]]));
 const FN = {
   cat: { n: 'Tipo', o: CATS, v: i => [L.cat(i)] }, sub: { n: 'Subtipo', o: nm(SUBS, 1), v: i => [i.sub] }, color: { n: 'Color', o: nm(COLORS, 0), v: i => [i.color] },
+  size: { n: 'Talla', get o() { return Object.fromEntries([...new Set(S.items.map(i => i.size).filter(Boolean))].map(k => [' ' + k, k])); }, sort: (a, b) => L.bySize(a.trim(), b.trim()), v: i => i.size ? [' ' + i.size] : [] },
   mat: { n: 'Material', o: MATS, v: i => [i.mat] }, sea: { n: 'Época', o: SEAS, v: i => [...(i.sea || 'pvoi')] }, pat: { n: 'Estampado', o: PATS, v: i => [i.pat || 'liso'] },
   sty: { n: 'Estilo', o: STY, v: i => [sty(i)] }, st: { n: 'Estado', o: { fav: 'Favoritas', wash: 'Lavando', free: 'Disponibles' }, v: i => [i.fav && 'fav', i.wash ? 'wash' : 'free'].filter(Boolean) }
 };
 function found(skip) {
   const words = L.norm(q).split(/\s+/).filter(Boolean);
   return S.items.filter(i => Object.entries(F).every(([g, v]) => g === skip || !v.length || FN[g].v(i).some(x => v.includes(x)))
-    && (!words.length || (h => words.every(w => h.includes(w) || w.length > 3 && w.endsWith('s') && h.includes(w.replace(/e?s$/, ''))))(L.norm([i.name, SUBS[i.sub][1], CATS[L.cat(i)], COLORS[i.color][0], MATS[i.mat], PATS[i.pat], ...[...(i.sea || '')].map(s => SEAS[s])].join(' ')))));
+    && (!words.length || (h => { const tk = h.split(/[\s,]+/); return words.every(w => w.length < 3 || /^\d/.test(w) ? tk.includes(w) || tk.some(x => /\d\//.test(x) && x.startsWith(w)) : h.includes(w) || w.length > 3 && w.endsWith('s') && h.includes(w.replace(/e?s$/, ''))); })(L.norm([i.name, SUBS[i.sub][1], CATS[L.cat(i)], COLORS[i.color][0], MATS[i.mat], PATS[i.pat], i.size && 'talla ' + i.size, ...[...(i.sea || '')].map(s => SEAS[s])].join(' ')))));
 }
 const grid = () => { const li = found().sort((a, b) => b.at - a.at); return `<p class="count">${li.length === 1 ? '1 prenda' : li.length + ' prendas'}</p>` + (li.length ? `<div class="grid">${li.map(i => `<button type="button" class="g${i.wash ? ' off' : ''}" data-a="${picks ? 'pick' : 'edit'}" data-v="${esc(i.id)}"${picks ? ` aria-pressed="${picks.ids.has(i.id)}"` : ''}><span class="t" style="--c:${COLORS[i.color][1]}">${pic(i)}${i.wash ? '<span class="lock">Lavando</span>' : ''}</span><b>${esc(label(i))}</b><small>${esc(desc(i))}</small></button>`).join('')}</div>` : `<div class="none"><p>Ninguna prenda coincide.</p>${btn('fclear', 'Quitar filtros', 'btn line')}</div>`); };
 const filterSheet = () => { const top = sheet.open ? sheet.scrollTop : 0;
-  show('Filtros', Object.entries(FN).map(([g, f]) => { const c = {}; for (const i of found(g)) for (const x of f.v(i)) c[x] = (c[x] || 0) + 1; const ks = Object.keys(f.o).filter(k => c[k] || F[g].includes(k)); return ks.length ? `<fieldset><legend>${f.n}</legend><div class="wrap">${ks.map(k => chip('ftog', g + '|' + k, `${g === 'color' ? `<i style="background:${COLORS[k][1]}"></i>` : ''}${f.o[k]} <small>${c[k] || 0}</small>`, F[g].includes(k))).join('')}</div></fieldset>` : ''; }).join('') + `<div class="foot row">${btn('fclear', 'Limpiar', 'btn line')}${btn('close', 'Ver ' + (n => n === 1 ? '1 prenda' : n + ' prendas')(found().length), 'btn')}</div>`); sheet.scrollTop = top; };
+  show('Filtros', Object.entries(FN).map(([g, f]) => { const c = {}; for (const i of found(g)) for (const x of f.v(i)) c[x] = (c[x] || 0) + 1; const ks = Object.keys(f.o).filter(k => c[k] || F[g].includes(k)); if (f.sort) ks.sort(f.sort); return ks.length ? `<fieldset><legend>${f.n}</legend><div class="wrap">${ks.map(k => chip('ftog', g + '|' + k, `${g === 'color' ? dot(k) : ''}${esc(f.o[k])} <small>${c[k] || 0}</small>`, F[g].includes(k))).join('')}</div></fieldset>` : ''; }).join('') + `<div class="foot row">${btn('fclear', 'Limpiar', 'btn line')}${btn('close', 'Ver ' + (n => n === 1 ? '1 prenda' : n + ' prendas')(found().length), 'btn')}</div>`); sheet.scrollTop = top; };
 function render() {
   if (sel < today()) sel = today();
   main.innerHTML = (framed ? '<div class="flash"><div class="in">Vista previa. Lo que guardes aquí no pasa a la app instalada.</div></div>' : '') + V[view]();
@@ -217,13 +221,14 @@ function editor() {
   const top = sheet.open ? sheet.scrollTop : 0, i = ed.i, c = ed.cat, cf = ed.conf || {}, subs = Object.fromEntries(Object.entries(SUBS).filter(([, s]) => s[0] === c).map(([k, s]) => [k, s[1]]));
   const R = [['cat', 'Tipo', CATS[c], () => press('ecat', CATS, c)]];
   if (c) R.push(['sub', 'Subtipo', i.sub && SUBS[i.sub][1], () => press('esub', subs, i.sub)]);
-  R.push(['color', 'Color', `<i style="background:${COLORS[i.color][1]}"></i>${COLORS[i.color][0]}`, () => Object.entries(COLORS).map(([k, x]) => chip('ecol', k, `<i style="background:${x[1]}"></i>${x[0]}`, k === i.color)).join('')]);
+  R.push(['color', 'Color', dot(i.color) + COLORS[i.color][0], () => Object.entries(COLORS).map(([k, x]) => chip('ecol', k, dot(k) + x[0], k === i.color)).join('')]);
+  if (i.sub) R.push(['size', 'Talla', esc(i.size || ''), () => `<label class="l full" for="e-size">Escríbela o elige una</label><input type="text" id="e-size" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Por ejemplo, 32/34" value="${esc(i.size || '')}">` + L.sizes(c, i.sub).map(k => chip('esize', k, k, k === i.size)).join('')]);
   if (i.sub) R.push(['mat', 'Material', MATS[i.mat], () => press('emat', MATS, i.mat)], ['sea', 'Época', i.sea.length === 4 ? 'Todo el año' : [...i.sea].map(s => SEAS[s]).join(', '), () => press('esea', SEAS, [...i.sea])],
     ['pat', 'Estampado', PATS[i.pat], () => press('epat', PATS, i.pat)], ['sty', 'Estilo', STY[sty(i)], () => press('eform', STY, sty(i))], ['warm', 'Abrigo', WARMN[i.warm], () => press('ewarm', WARMN, i.warm)]);
   show(ed.isNew ? 'Revisa la prenda' + step() : esc(label(i)), `${shot(i)}
   <div class="row mid">${i.auto ? btn('cut', i.cut ? 'Ver foto original' : 'Quitar fondo', 'btn line') : ''}${ed.isNew ? '' : chip('eflag', 'fav', 'Favorita', i.fav) + chip('eflag', 'wash', 'Lavando', i.wash)}</div>
   ${ed.isNew ? `<p class="hint">${ed.fail ? 'No he podido analizar la foto. Elige tú los datos.' : 'He rellenado esto a partir de la foto. Toca lo que no cuadre para cambiarlo.'}</p>` : ''}
-  <div class="rows">${R.map(([k, n, v, o]) => { const op = ed.open === k; return `<div class="fld"><button type="button" data-a="eopen" data-v="${k}" aria-expanded="${op}"><span>${n}</span><b>${v || 'Elegir'}</b>${cf[k] < ({ mat: .5, pat: .5 }[k] || .6) ? '<em>Compruébalo</em>' : ''}</button>${op ? `<div class="wrap">${o()}</div>` : ''}</div>`; }).join('')}</div>
+  <div class="rows">${R.map(([k, n, v, o]) => { const op = ed.open === k; return `<div class="fld"><button type="button" data-a="eopen" data-v="${k}" aria-expanded="${op}"><span>${n}</span><b id="v-${k}">${v || (k === 'size' ? 'Añadir' : 'Elegir')}</b>${cf[k] < ({ mat: .5, pat: .5 }[k] || .6) ? '<em>Compruébalo</em>' : ''}</button>${op ? `<div class="wrap">${o()}</div>` : ''}</div>`; }).join('')}</div>
   ${i.sub ? `<label class="l" for="e-name" style="margin-top:18px">Nombre, si quieres</label><input type="text" id="e-name" maxlength="50" autocomplete="off" value="${esc(i.name || '')}">` : ''}
   ${ed.isNew ? '' : `<div class="kill">${btn('del', ed.sure ? 'Sí, eliminar para siempre' : 'Eliminar prenda', 'btn danger')}${ed.sure ? btn('delno', 'No eliminar', 'btn line') : ''}</div>`}
   <div class="foot row">${ed.isNew && total > 1 ? btn('skip', 'Saltar', 'btn line') : ''}<button type="button" class="btn pop" data-a="esave"${i.sub ? '' : ' disabled'}>${ed.isNew ? 'Confirmar y añadir' : 'Guardar cambios'}</button></div>`);
@@ -234,14 +239,16 @@ async function nextPhoto() {
   show('Abriendo la foto', '<p role="status">Un momento…</p>');
   let p; try { p = await photo(f); } catch { if (me === run) { toast('No se ha podido abrir una de las fotos.'); nextPhoto(); } return; }
   if (me !== run) return;
-  const { px, ...img } = p, i = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: Date.now(), ...img };
+  const { px, tones, ...img } = p, i = { color: tones.main, id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: Date.now(), ...img };
   ed = { isNew: true, cat: '', i, open: '', busy: true };
   show('Analizando la prenda' + step(), `<div class="scan">${shot(i)}</div><p id="prog" class="hint" role="status">Mirando qué es, de qué color y de qué material…</p><div class="foot row">${btn('manual', 'Rellenar a mano', 'btn line')}</div>`);
   onProgress = v => { const e = $('#prog'); if (e) e.textContent = v < 1 ? `Descargando el reconocimiento: ${Math.round(v * 100)} % de 57 MB. Solo se hace la primera vez.` : 'Preparando el reconocimiento…'; };
   let g = null; try { g = await recognise(px); } catch {}
   if (me !== run || !ed?.busy || ed.i !== i) return;
   ed.busy = false;
-  if (g) { const { conf, ...d } = g; Object.assign(i, d); ed.conf = conf; ed.cat = SUBS[i.sub][0]; if (i.mat === 'vaquero' && ['azul', 'marino', 'celeste', 'gris'].includes(i.color)) i.color = 'denim'; }
+  if (g) { const { conf, ...d } = g; Object.assign(i, d); ed.conf = conf;  ed.cat = SUBS[i.sub][0]; if (i.mat === 'vaquero' && ['azul', 'marino', 'celeste', 'gris'].includes(i.color)) i.color = 'denim';
+    if (tones.many && i.pat !== 'liso') conf.color = 0; // puede ser multicolor: lo decide la persona
+  }
   else { ed.fail = true; ed.open = 'cat'; }
   editor();
 }
@@ -294,7 +301,8 @@ const A = {
   eopen(v) { ed.open = ed.open === v ? '' : v; editor(); },
   ecat(v) { ed.cat = v; delete ed.conf?.cat; if (ed.i.sub && SUBS[ed.i.sub][0] !== v) delete ed.i.sub; ed.open = ed.i.sub ? '' : 'sub'; editor(); },
   esub(v) { const m = SUBS[v][6].split(' '), i = ed.i; if (!m.includes(i.mat)) i.mat = m[0]; Object.assign(i, { sub: v, pat: i.pat || 'liso' }, L.defaults(v, i.mat)); delete ed.conf?.sub; ed.open = ''; editor(); },
-  ecol(v) { ed.i.color = v; ed.open = ''; editor(); }, emat(v) { ed.i.mat = v; delete ed.conf?.mat; Object.assign(ed.i, L.defaults(ed.i.sub, v)); ed.open = ''; editor(); },
+  esize(v) { ed.i.size = ed.i.size === v ? '' : v; ed.open = ''; editor(); },
+  ecol(v) { delete ed.conf?.color; ed.i.color = v; ed.open = ''; editor(); }, emat(v) { ed.i.mat = v; delete ed.conf?.mat; Object.assign(ed.i, L.defaults(ed.i.sub, v)); ed.open = ''; editor(); },
   esea(v) { const s = ed.i.sea.includes(v) ? ed.i.sea.replace(v, '') : ed.i.sea + v; if (s) ed.i.sea = [...'pvoi'].filter(x => s.includes(x)).join(''); editor(); },
   epat(v) { ed.i.pat = v; delete ed.conf?.pat; ed.open = ''; editor(); }, eform(v) { ed.i.formal = +v; ed.open = ''; editor(); }, ewarm(v) { ed.i.warm = +v; ed.open = ''; editor(); }, eflag(v) { ed.i[v] = !ed.i[v]; editor(); },
   cut() { ed.i.cut = ed.i.cut ? '' : ed.i.auto; editor(); }, skip() { nextPhoto(); }, manual() { ed.busy = false; ed.open = 'cat'; ed.fail = false; editor(); }, delno() { ed.sure = false; editor(); },
@@ -329,7 +337,7 @@ const A = {
   }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && own(A, b.dataset.a)) A[b.dataset.a](b.dataset.v, b); });
-document.addEventListener('input', e => { if (e.target.id === 'e-name') ed.i.name = e.target.value.trim(); if (e.target.id === 'q') { q = e.target.value; $('#grid').innerHTML = grid(); } });
+document.addEventListener('input', e => { if (e.target.id === 'e-name') ed.i.name = e.target.value.trim(); if (e.target.id === 'e-size') { ed.i.size = L.cleanSize(e.target.value); $('#v-size').textContent = ed.i.size || 'Añadir'; } if (e.target.id === 'q') { q = e.target.value; $('#grid').innerHTML = grid(); } });
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.s) { S.set[t.dataset.s] = t.value; save('set'); touch(); }
@@ -341,7 +349,7 @@ document.addEventListener('change', async e => {
     try {
       const j = JSON.parse(await t.files[0].text()); t.value = ''; if (j.app !== 'armario') throw 0;
       const okImg = s => typeof s === 'string' && /^data:image\/(png|jpeg);base64,[\w+/=]+$/.test(s) ? s : '';
-      const it = j.items.filter(i => typeof i.id === 'string' && own(SUBS, i.sub) && own(COLORS, i.color) && okImg(i.img)).map(i => ({ ...i, sea: /^[pvoi]{1,4}$/.test(i.sea) ? i.sea : SUBS[i.sub][5], formal: +i.formal || 3, warm: +i.warm || 2, img: okImg(i.img), cut: okImg(i.cut), auto: okImg(i.auto) }));
+      const it = j.items.filter(i => typeof i.id === 'string' && own(SUBS, i.sub) && own(COLORS, i.color) && okImg(i.img)).map(i => ({ ...i, sea: /^[pvoi]{1,4}$/.test(i.sea) ? i.sea : SUBS[i.sub][5], size: L.cleanSize(i.size), formal: +i.formal || 3, warm: +i.warm || 2, img: okImg(i.img), cut: okImg(i.cut), auto: okImg(i.auto) }));
       for (const i of it) { await putItem(i); const n = S.items.findIndex(x => x.id === i.id); n < 0 ? S.items.push(i) : S.items[n] = i; }
       Object.assign(S.plans, j.plans); const ids = new Set(S.events.map(e => e.id)); S.events.push(...j.events.filter(e => !ids.has(e.id) && /^\d{4}-\d\d-\d\d$/.test(e.date))); Object.assign(S.set.learned, j.set?.learned);
       await save('plans', 'events', 'set'); touch(); toast(it.length + ' prendas recuperadas.');

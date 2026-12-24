@@ -32,6 +32,17 @@ const L = (() => {
   const MATS = { algodon: 'Algodón', punto: 'Lana o punto', poliester: 'Poliéster', vaquero: 'Tela vaquera', lino: 'Lino', cuero: 'Cuero', ante: 'Ante', seda: 'Seda o satén', gasa: 'Gasa', encaje: 'Encaje', pana: 'Pana', terciopelo: 'Terciopelo', nailon: 'Nailon', lona: 'Lona', metal: 'Metal' };
   const PATS = { liso: 'Liso', rayas: 'Rayas', cuadros: 'Cuadros', flores: 'Flores', lunares: 'Lunares', estampado: 'Dibujo o texto' };
   const SEAS = { p: 'Primavera', v: 'Verano', o: 'Otoño', i: 'Invierno' };
+  // Tallas habituales de cada tipo; también se puede escribir otra
+  const ABC = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'], nums = (a, b, s) => Array.from({ length: (b - a) / s + 1 }, (_, i) => String(a + i * s));
+  const sizes = (c, sub) => sub === 'cinturon' ? nums(75, 115, 5) : c === 'extra' ? ['Única', 'S', 'M', 'L'] : c === 'calzado' ? nums(35, 47, 1) : c === 'abajo' ? [...ABC, ...nums(32, 52, 2)] : c === 'arriba' ? ABC : [...ABC, ...nums(34, 58, 2)];
+  const cleanSize = s => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 12).toUpperCase().replace(/^(U|UNICA|ÚNICA|TU|ONE SIZE)$/, 'Única');
+  const bySize = (a, b) => { const i = ABC.indexOf(a), j = ABC.indexOf(b); return (i < 0) - (j < 0) || (i >= 0 ? i - j : parseFloat(a) - parseFloat(b) || (a < b ? -1 : 1)); };
+  // ¿Varios colores repartidos, sin uno que mande? votos: {color: proporción}
+  function multi(v) {
+    const e = Object.entries(v).sort((a, b) => b[1] - a[1]), big = e.filter(x => x[1] >= .08), hue = big.filter(x => COLORS[x[0]][2] !== null).map(x => COLORS[x[0]][2]), far = [];
+    for (const h of hue) if (far.every(g => Math.min(Math.abs(h - g), 360 - Math.abs(h - g)) > 40)) far.push(h);
+    return e.length > 0 && e[0][1] < .55 && big.length >= 3 && far.length >= 2;
+  }
   // Valores por defecto de una prenda según su subtipo y su material
   function defaults(sub, mat) {
     const [, , f, w, , s] = SUBS[sub], c = SUBS[sub][0]; let formal = f, warm = w, sea = s;
@@ -55,10 +66,10 @@ const L = (() => {
   const COLORS = {
     negro: ['Negro', '#1c1b1d', null], gris: ['Gris', '#8b8b8f', null], blanco: ['Blanco', '#f3f2ee', null],
     beige: ['Beige', '#d3bf9f', null], marron: ['Marrón', '#6f4a30', null], marino: ['Azul marino', '#1f2a4a', null],
-    denim: ['Azul vaquero', '#4f6d92', null], azul: ['Azul', '#2f6fd0', 215], celeste: ['Celeste', '#a9cbe8', 205],
+    denim: ['Azul vaquero', '#4f6d92', null], azul: ['Azul', '#2f6fd0', 215], celeste: ['Celeste', '#a9cbe8', 205], turquesa: ['Turquesa', '#45b5b0', 178],
     verde: ['Verde', '#2e7a4d', 145], oliva: ['Oliva', '#6b6b3a', 60], amarillo: ['Amarillo', '#ecc53a', 46],
     naranja: ['Naranja', '#e07b30', 25], rojo: ['Rojo', '#c4252c', 358], burdeos: ['Burdeos', '#6a1a2c', 346],
-    rosa: ['Rosa', '#eba5ba', 342], morado: ['Morado', '#74489a', 272], dorado: ['Dorado', '#c39a45', 41], plata: ['Plateado', '#bfc3c9', null]
+    rosa: ['Rosa', '#eba5ba', 342], morado: ['Morado', '#74489a', 272], lila: ['Lila', '#c0a5dc', 268], dorado: ['Dorado', '#c39a45', 41], plata: ['Plateado', '#bfc3c9', null], multi: ['Multicolor', '#b795b4', null]
   };
   // Ocasiones: formalidad ideal, texto y matiz festivo
   const OCC = {
@@ -125,6 +136,7 @@ const L = (() => {
   }
 
   const clash = (a, b) => {
+    if (a === 'multi' || b === 'multi') { const o = a === 'multi' ? b : a; return o === 'multi' ? -1.6 : COLORS[o][2] === null ? 0.4 : -0.6; }
     if (a === b) return a === 'denim' ? -0.6 : 0.35;
     const [x, y] = [a, b].sort();
     if (x === 'marino' && y === 'negro' || x === 'marron' && y === 'negro') return -0.5;
@@ -203,7 +215,7 @@ const L = (() => {
   function pairs(set, o) {
     let s = 0, pat = 0; const hues = new Set();
     for (let a = 0; a < set.length; a++) {
-      if (set[a].pat && set[a].pat !== 'liso') pat++;
+      if (set[a].pat && set[a].pat !== 'liso' || set[a].color === 'multi') pat++;
       if (COLORS[set[a].color][2] !== null) hues.add(set[a].color);
       for (let b = a + 1; b < set.length; b++) {
         s += clash(set[a].color, set[b].color) * 0.6;
@@ -321,6 +333,6 @@ const L = (() => {
     }
     return out;
   }
-  return { MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
+  return { sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
 })();
 if (typeof module !== 'undefined') module.exports = L;

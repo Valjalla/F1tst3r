@@ -1,5 +1,5 @@
 // Primero la red (así siempre abre la última versión) y, sin conexión, la copia guardada.
-const C = 'armario-4', F = ['./', 'index.html', 'app.css', 'logic.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'logo.svg', 'titulos.woff2', 'ia/ia.js', 'ia/ort.mjs', 'ia/modelo.json'];
+const C = 'armario-5', F = ['./', 'index.html', 'app.css', 'logic.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'logo.svg', 'titulos.woff2', 'ia/ia.js', 'ia/ort.mjs', 'ia/modelo.json'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('armario-') && !x.startsWith('armario-ia-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

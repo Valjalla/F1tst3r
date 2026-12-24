@@ -21,6 +21,9 @@ A(!nm(L.looks(W,'navEmpresa','frio')[0]).match(/zapatillas|sudadera|tecnica/));
 A(nm(L.looks(W,'deporte','templado')[0]).match(/tecnica.*malla.*running/));
 A(L.gaps([W[0],W[6],W[14]],'navEmpresa').soft.length==2);A.deepEqual(L.looks([],'casual','frio'),[]);
 console.time('200');const big=Array.from({length:12},()=>W).flat().map((x,i)=>({...x,id:'b'+i}));for(let i=0;i<14;i++)L.looks(big,'casual','frio');console.timeEnd('200');
+A(L.multi({rojo:.3,azul:.25,blanco:.3,verde:.15}));A(!L.multi({rojo:.6,azul:.2,verde:.2}));A(!L.multi({negro:.4,gris:.3,blanco:.3}));A(!L.multi({rojo:.4,burdeos:.3,rosa:.3}));
+A.equal(L.cleanSize(' 32/34 '),'32/34');A.equal(L.cleanSize('xl'),'XL');A.equal(L.cleanSize('única'),'Única');A.equal(L.cleanSize(undefined),'');
+A.deepEqual(['42','L','XS','38','Única'].sort(L.bySize).slice(0,4),['XS','L','38','42']);for(const k in L.SUBS)A(L.sizes(L.SUBS[k][0],k).length>3);
 const inf=L.infer({subs:{camisa:.7,blusa:.3},mats:{poliester:.6,algodon:.3,cuero:.1},pats:{liso:.4,rayas:.6}});
 A.equal(inf.sub,'camisa');A.equal(inf.mat,'algodon');A.equal(inf.pat,'liso');A.equal(inf.sea,'pvoi');A.equal(L.defaults('camisa','lino').sea,'pv');
 for(const k in L.SUBS){A(L.CATS[L.SUBS[k][0]]);for(const m of L.SUBS[k][6].split(' '))A(L.MATS[m],m);for(const s of L.SUBS[k][5])A(L.SEAS[s])}
