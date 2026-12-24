@@ -24,17 +24,23 @@ const L = (() => {
     zapatos: ['calzado', 'Zapatos de vestir', 4.2, 2, 0, 'pvoi', 'cuero ante'], mocasines: ['calzado', 'Mocasines', 3.5, 2, 0, 'pvo', 'cuero ante'],
     botas: ['calzado', 'Botas o botines', 3.2, 3, 0, 'oi', 'cuero ante'], tacones: ['calzado', 'Tacones', 4.5, 1, 0, 'pvoi', 'cuero ante seda'],
     sandalias: ['calzado', 'Sandalias', 2, 1, 0, 'v', 'cuero lona'],
-    bolso: ['extra', 'Bolso', 3, 1, 0, 'pvoi', 'cuero lona nailon'], corbata: ['extra', 'Corbata', 4.8, 1, 0, 'pvoi', 'seda poliester'],
-    cinturon: ['extra', 'Cinturón', 3, 1, 0, 'pvoi', 'cuero lona'], bufanda: ['extra', 'Bufanda o pañuelo', 3, 3, 0, 'oi', 'punto seda'],
-    gorro: ['extra', 'Gorro', 1.8, 3, 0, 'i', 'punto'], gorra: ['extra', 'Gorra', 1.3, 1, 0, 'pv', 'algodon poliester'], joya: ['extra', 'Joya o reloj', 4, 1, 0, 'pvoi', 'metal cuero']
+    bolso: ['bolsos', 'Bolso de mano', 3.4, 1, 0, 'pvoi', 'cuero lona nailon'], bandolera: ['bolsos', 'Bandolera', 2.8, 1, 0, 'pvoi', 'cuero nailon lona'],
+    shopper: ['bolsos', 'Bolso grande o tote', 2.6, 1, 0, 'pvoi', 'cuero lona algodon'], mochila: ['bolsos', 'Mochila', 1.6, 1, 0, 'pvoi', 'nailon lona cuero'],
+    clutch: ['bolsos', 'Bolso de fiesta', 4.7, 1, 0, 'pvoi', 'seda cuero terciopelo'], rinonera: ['bolsos', 'Riñonera', 1.4, 1, 0, 'pvoi', 'nailon cuero lona'], maletin: ['bolsos', 'Maletín', 3.8, 1, 0, 'pvoi', 'cuero nailon lona'],
+    collar: ['joyeria', 'Collar', 3.6, 1, 0, 'pvoi', 'oro plata perlas'], pendientes: ['joyeria', 'Pendientes', 3.6, 1, 0, 'pvoi', 'oro plata perlas'], pulsera: ['joyeria', 'Pulsera', 3.2, 1, 0, 'pvoi', 'oro plata perlas cuero'],
+    anillo: ['joyeria', 'Anillo', 3.4, 1, 0, 'pvoi', 'oro plata'], reloj: ['joyeria', 'Reloj', 3.2, 1, 0, 'pvoi', 'plata cuero oro'], broche: ['joyeria', 'Broche', 3.8, 1, 0, 'pvoi', 'oro plata perlas'], joya: ['joyeria', 'Otra joya', 3.8, 1, 0, 'pvoi', 'oro plata perlas'],
+    cinturon: ['extra', 'Cinturón', 3, 1, 0, 'pvoi', 'cuero lona'], bufanda: ['extra', 'Bufanda', 3, 3, 0, 'oi', 'punto'], panuelo: ['extra', 'Pañuelo o fular', 3.4, 1, 0, 'pvoi', 'seda algodon gasa'],
+    gorro: ['extra', 'Gorro', 1.8, 3, 0, 'i', 'punto'], gorra: ['extra', 'Gorra', 1.3, 1, 0, 'pv', 'algodon poliester'], sombrero: ['extra', 'Sombrero', 3, 1, 0, 'pv', 'paja punto'],
+    guantes: ['extra', 'Guantes', 3, 3, 0, 'i', 'punto cuero'], gafas: ['extra', 'Gafas', 2.6, 1, 0, 'pvoi', 'acetato metal'], corbata: ['extra', 'Corbata', 4.8, 1, 0, 'pvoi', 'seda poliester'], pajarita: ['extra', 'Pajarita', 5, 1, 0, 'pvoi', 'seda terciopelo'],
+    medias: ['extra', 'Medias o calcetines', 3, 2, 0, 'poi', 'algodon nailon punto'], pelo: ['extra', 'Adorno de pelo', 3.2, 1, 0, 'pvoi', 'seda metal terciopelo'], paraguas: ['extra', 'Paraguas', 3, 1, 0, 'po', 'nailon']
   };
-  const CATS = { arriba: 'Parte de arriba', abajo: 'Parte de abajo', entero: 'De una pieza', encima: 'Abrigos y chaquetas', calzado: 'Calzado', extra: 'Complementos' };
-  const MATS = { algodon: 'Algodón', punto: 'Lana o punto', poliester: 'Poliéster', vaquero: 'Tela vaquera', lino: 'Lino', cuero: 'Cuero', ante: 'Ante', seda: 'Seda o satén', gasa: 'Gasa', encaje: 'Encaje', pana: 'Pana', terciopelo: 'Terciopelo', nailon: 'Nailon', lona: 'Lona', metal: 'Metal' };
+  const CATS = { arriba: 'Parte de arriba', abajo: 'Parte de abajo', entero: 'De una pieza', encima: 'Abrigos y chaquetas', calzado: 'Calzado', bolsos: 'Bolsos', joyeria: 'Joyería', extra: 'Complementos' };
+  const MATS = { algodon: 'Algodón', punto: 'Lana o punto', poliester: 'Poliéster', vaquero: 'Tela vaquera', lino: 'Lino', cuero: 'Cuero', ante: 'Ante', seda: 'Seda o satén', gasa: 'Gasa', encaje: 'Encaje', pana: 'Pana', terciopelo: 'Terciopelo', nailon: 'Nailon', lona: 'Lona', oro: 'Oro o dorado', plata: 'Plata o acero', perlas: 'Perlas o cuentas', metal: 'Metal', acetato: 'Acetato o plástico', paja: 'Paja' };
   const PATS = { liso: 'Liso', rayas: 'Rayas', cuadros: 'Cuadros', flores: 'Flores', lunares: 'Lunares', estampado: 'Dibujo o texto' };
   const SEAS = { p: 'Primavera', v: 'Verano', o: 'Otoño', i: 'Invierno' };
   // Tallas habituales de cada tipo; también se puede escribir otra
   const ABC = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'], nums = (a, b, s) => Array.from({ length: (b - a) / s + 1 }, (_, i) => String(a + i * s));
-  const sizes = (c, sub) => sub === 'cinturon' ? nums(75, 115, 5) : c === 'extra' ? ['Única', 'S', 'M', 'L'] : c === 'calzado' ? nums(35, 47, 1) : c === 'abajo' ? [...ABC, ...nums(32, 52, 2)] : c === 'arriba' ? ABC : [...ABC, ...nums(34, 58, 2)];
+  const sizes = (c, sub) => sub === 'cinturon' ? nums(75, 115, 5) : sub === 'anillo' ? nums(8, 24, 1) : c === 'bolsos' || c === 'joyeria' || c === 'extra' ? ['Única', 'S', 'M', 'L'] : c === 'calzado' ? nums(35, 47, 1) : c === 'abajo' ? [...ABC, ...nums(32, 52, 2)] : c === 'arriba' ? ABC : [...ABC, ...nums(34, 58, 2)];
   const cleanSize = s => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 12).toUpperCase().replace(/^(U|UNICA|ÚNICA|TU|ONE SIZE)$/, 'Única');
   const bySize = (a, b) => { const i = ABC.indexOf(a), j = ABC.indexOf(b); return (i < 0) - (j < 0) || (i >= 0 ? i - j : parseFloat(a) - parseFloat(b) || (a < b ? -1 : 1)); };
   // ¿Varios colores repartidos, sin uno que mande? votos: {color: proporción}
@@ -57,7 +63,7 @@ const L = (() => {
   function infer(r) {
     const top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0], tot = o => Object.values(o).reduce((a, b) => a + b, 0);
     const [sub, ps] = top(r.subs), pri = SUBS[sub][6].split(' '), m = {};
-    for (const k in MATS) { const n = pri.indexOf(k), p = k === 'metal' ? (n === 0 ? .5 : 0) : r.mats[k] || 0; m[k] = Math.pow(p, .5) * (n < 0 ? .08 : [1, .6, .45, .35, .3][n]); }
+    for (const k in MATS) { const n = pri.indexOf(k), p = ['metal', 'acetato', 'paja'].includes(k) ? (n === 0 ? .5 : 0) : r.mats[k] || 0; m[k] = Math.pow(p, .5) * (n < 0 ? .08 : [1, .6, .45, .35, .3][n]); }
     const [mat, pm] = top(m), pt = { ...r.pats, liso: (r.pats.liso || 0) * 2.5 }, [pat, pp] = top(pt), c = {};
     for (const k in r.subs) c[SUBS[k][0]] = (c[SUBS[k][0]] || 0) + r.subs[k];
     return { sub, mat, pat, ...defaults(sub, mat), conf: { cat: c[SUBS[sub][0]] / tot(r.subs), sub: ps / tot(r.subs), mat: pm / tot(m), pat: pp / tot(pt) } };
@@ -154,14 +160,14 @@ const L = (() => {
   function fit(i, o, temp, used) {
     let s = -Math.pow(Math.abs(i.formal - o.f), 1.5) * 1.1;
     const c = cat(i), w = i.warm - WARM[temp];
-    s -= Math.abs(w) * (c === 'arriba' || c === 'encima' ? 0.6 : c === 'extra' ? 0.1 : 0.35);
+    s -= Math.abs(w) * (c === 'arriba' || c === 'encima' ? 0.6 : ['extra', 'bolsos', 'joyeria'].includes(c) ? 0.1 : 0.35);
     if (i.sea && ![...NOW[temp]].some(x => i.sea.includes(x))) s -= c === 'calzado' || c === 'encima' ? 3 : 2;
     if (temp === 'frio' && ['sandalias', 'corto', 'cortodep'].includes(i.sub)) s -= 3;
     if (temp === 'calor' && i.warm === 3) s -= 2;
     if (sport(i) !== !!o.sport) s -= o.sport ? 2 : 5;
     if (o.sober) s += ['negro', 'marino', 'gris'].includes(i.color) ? 0.8 : i.color === 'blanco' && c === 'arriba' ? 0 : -3;
     if (i.fav) s += 0.4;
-    s -= (used[i.id] || 0) * ({ arriba: 2.4, entero: 2.4, abajo: 1, encima: 0.2, calzado: 0.25, extra: 0.1 }[c]);
+    s -= (used[i.id] || 0) * ({ arriba: 2.4, entero: 2.4, abajo: 1, encima: 0.2, calzado: 0.25, extra: 0.3, bolsos: 0.2, joyeria: 0.3 }[c]);
     return s;
   }
   // used: {idPrenda: 0..1} según lo reciente que sea su último uso
@@ -184,14 +190,20 @@ const L = (() => {
         if (v > 0 && (!best || v > best.v)) best = { v, i: e.i };
       }
       if (best) { set.push(best.i); s += Math.min(best.v, 2); }
-      let ex = null;
-      for (const e of by.extra) {
-        if (e.i.sub === 'corbata' && (o.f < 4 || !['camisa', 'traje'].includes(set[0].sub))) continue;
-        if (o.sport || ['bufanda', 'gorro'].includes(e.i.sub) && temp !== 'frio') continue;
-        const v = e.s + 1.2 + pairs([...set, e.i], o) - pairs(set, o);
-        if (v > 0 && (!ex || v > ex.v)) ex = { v, i: e.i };
+      // Un bolso, una joya y un complemento como mucho, y solo si suman
+      for (const g of o.sport ? [] : ['bolsos', 'joyeria', 'extra']) {
+        let ex = null;
+        for (const e of by[g].slice(0, 12)) {
+          const k = e.i.sub;
+          if ((k === 'corbata' || k === 'pajarita') && (o.f < 4 || !['camisa', 'traje'].includes(set[0].sub))) continue;
+          if (['bufanda', 'gorro', 'guantes'].includes(k) && temp !== 'frio' || k === 'paraguas') continue;
+          if (k === 'medias' && (temp === 'calor' || !set.some(i => ['vestido', 'fiesta', 'falda', 'faldalarga'].includes(i.sub)))) continue;
+          if (o.sober && g === 'joyeria' && k !== 'reloj') continue;
+          const v = e.s + 1.4 + pairs([...set, e.i], o) - pairs(set, o);
+          if (v > 0 && (!ex || v > ex.v)) ex = { v, i: e.i };
+        }
+        if (ex) { set.push(ex.i); s += Math.min(ex.v, 0.5); }
       }
-      if (ex) { set.push(ex.i); s += Math.min(ex.v, 0.8); }
       out.push({ s, ids: set.map(x => x.id) });
     }
     out.sort((a, b) => b.s - a.s);

@@ -10,7 +10,7 @@ Armario virtual instalable en el iPhone. Se fotografía cada prenda y la app pro
 
 ## Reconocimiento de prendas
 
-`public/ia/` reconoce la prenda dentro del móvil: un codificador de imagen TinyCLIP (45 MB, se descarga una vez) y un clasificador propio (`modelo.json`). Con fotos de personas que no estaban en el entrenamiento acierta el tipo en el 96 % de los casos y la clase, entre 14, en el 91 %. Subtipo fino, material, estampado y complementos salen de comparar la foto con descripciones y no están medidos. Los scripts con los que se generó están en `scripts/modelo/` (rutas de trabajo locales, como referencia). Licencias en `public/ia/LICENCIAS.txt`.
+`public/ia/` reconoce la prenda dentro del móvil: un codificador de imagen TinyCLIP (45 MB, se descarga una vez) y un clasificador propio (`modelo.json`). Con fotos de personas que no estaban en el entrenamiento acierta el tipo en el 96 % de los casos y la clase, entre 14, en el 91 %. Subtipo fino, material, estampado y complementos salen de comparar la foto con descripciones y no están medidos con ropa. En bolsos, joyería y complementos acierta el subtipo en el 91 % de 381 recortes de Open Images. Los scripts con los que se generó están en `scripts/modelo/` (rutas de trabajo locales, como referencia). Licencias en `public/ia/LICENCIAS.txt`.
 
 ## Publicación
 
