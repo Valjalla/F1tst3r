@@ -1,27 +1,56 @@
 // Lógica pura de Armario: sin DOM, sin red. Se puede probar con Node.
 const L = (() => {
-  // Subtipos: [categoría, nombre, formalidad 1-5, abrigo 1-3, dibujo, deporte]
+  // Subtipos: [categoría, nombre, formalidad 1-5, abrigo 1-3, deporte, épocas (p v o i), materiales habituales]
   const SUBS = {
-    camiseta: ['arriba', 'Camiseta', 1.5, 1, 'tee'], top: ['arriba', 'Top', 2.5, 1, 'top'],
-    polo: ['arriba', 'Polo', 2.5, 1, 'tee'], camisa: ['arriba', 'Camisa', 3.5, 2, 'shirt'],
-    blusa: ['arriba', 'Blusa', 3.5, 1, 'shirt'], jersey: ['arriba', 'Jersey', 3, 3, 'knit'],
-    sudadera: ['arriba', 'Sudadera', 1, 3, 'knit'], tecnica: ['arriba', 'Camiseta deportiva', 1, 1, 'tee', 1],
-    vaquero: ['abajo', 'Vaquero', 2, 2, 'pants'], chino: ['abajo', 'Chino', 3, 2, 'pants'],
-    vestir: ['abajo', 'Pantalón de vestir', 4, 2, 'pants'], falda: ['abajo', 'Falda', 3.5, 1, 'skirt'],
-    corto: ['abajo', 'Pantalón corto', 1.5, 1, 'shorts'], malla: ['abajo', 'Malla o chándal', 1, 2, 'pants', 1],
-    vestido: ['entero', 'Vestido', 3.5, 1, 'dress'], fiesta: ['entero', 'Vestido de fiesta', 4.8, 1, 'dress'],
-    mono: ['entero', 'Mono', 3.8, 2, 'jump'], traje: ['entero', 'Traje completo', 4.6, 2, 'suit'],
-    americana: ['encima', 'Americana o blazer', 4, 2, 'blazer'], abrigo: ['encima', 'Abrigo', 4, 3, 'coat'],
-    cazadora: ['encima', 'Cazadora', 2, 2, 'jacket'], cardigan: ['encima', 'Cárdigan', 3, 2, 'jacket'],
-    plumas: ['encima', 'Plumas o parka', 2, 3, 'coat'],
-    zapatillas: ['calzado', 'Zapatillas', 1.8, 2, 'sneaker'], zapatos: ['calzado', 'Zapatos de vestir', 4.2, 2, 'shoe'],
-    mocasines: ['calzado', 'Mocasines', 3.5, 2, 'shoe'], botas: ['calzado', 'Botas o botines', 3.2, 3, 'boot'],
-    tacones: ['calzado', 'Tacones', 4.5, 1, 'heel'], sandalias: ['calzado', 'Sandalias', 2, 1, 'heel'],
-    running: ['calzado', 'Zapatillas de deporte', 1, 2, 'sneaker', 1],
-    bolso: ['extra', 'Bolso', 3, 1, 'bag'], corbata: ['extra', 'Corbata', 4.8, 1, 'tie'],
-    cinturon: ['extra', 'Cinturón', 3, 1, 'belt'], bufanda: ['extra', 'Bufanda', 3, 3, 'scarf'], joya: ['extra', 'Joya o reloj', 4, 1, 'jewel']
+    camiseta: ['arriba', 'Camiseta manga corta', 1.6, 1, 0, 'pv', 'algodon poliester lino'], camisetaml: ['arriba', 'Camiseta manga larga', 1.9, 2, 0, 'poi', 'algodon punto poliester'],
+    tirantes: ['arriba', 'Camiseta de tirantes', 1.4, 1, 0, 'v', 'algodon poliester punto'], top: ['arriba', 'Top', 2.6, 1, 0, 'pv', 'algodon seda poliester encaje'],
+    polo: ['arriba', 'Polo', 2.5, 1, 0, 'pv', 'algodon poliester punto'], camisa: ['arriba', 'Camisa manga larga', 3.5, 2, 0, 'pvoi', 'algodon lino vaquero poliester'],
+    camisamc: ['arriba', 'Camisa manga corta', 2.6, 1, 0, 'pv', 'algodon lino poliester'], blusa: ['arriba', 'Blusa', 3.5, 1, 0, 'pvo', 'poliester seda gasa algodon'],
+    jersey: ['arriba', 'Jersey', 3, 3, 0, 'oi', 'punto algodon'], sudadera: ['arriba', 'Sudadera', 1.2, 3, 0, 'poi', 'algodon poliester'],
+    tecnica: ['arriba', 'Camiseta deportiva', 1, 1, 1, 'pvoi', 'poliester algodon'],
+    vaquero: ['abajo', 'Vaquero', 2, 2, 0, 'pvoi', 'vaquero'], chino: ['abajo', 'Chino', 3, 2, 0, 'pvoi', 'algodon lino pana'],
+    vestir: ['abajo', 'Pantalón de vestir', 4, 2, 0, 'pvoi', 'poliester punto lino algodon'], malla: ['abajo', 'Chándal o jogger', 1, 2, 1, 'poi', 'algodon poliester'],
+    leggings: ['abajo', 'Leggings', 1.2, 2, 1, 'poi', 'poliester algodon'], corto: ['abajo', 'Pantalón corto', 1.6, 1, 0, 'v', 'algodon vaquero lino'],
+    cortodep: ['abajo', 'Pantalón corto deportivo', 1, 1, 1, 'v', 'poliester algodon'], falda: ['abajo', 'Falda corta', 3, 1, 0, 'pvo', 'algodon poliester vaquero cuero'],
+    faldalarga: ['abajo', 'Falda larga', 3.5, 2, 0, 'pvoi', 'poliester algodon seda punto'],
+    vestido: ['entero', 'Vestido', 3.4, 1, 0, 'pvo', 'algodon poliester punto lino'], fiesta: ['entero', 'Vestido de fiesta', 4.8, 1, 0, 'pvoi', 'seda poliester terciopelo encaje gasa'],
+    mono: ['entero', 'Mono', 3.6, 2, 0, 'pvo', 'algodon poliester vaquero'], traje: ['entero', 'Traje completo', 4.6, 2, 0, 'pvoi', 'punto poliester lino'],
+    americana: ['encima', 'Americana o blazer', 4, 2, 0, 'poi', 'poliester punto lino terciopelo'], abrigo: ['encima', 'Abrigo', 4, 3, 0, 'oi', 'punto poliester'],
+    gabardina: ['encima', 'Gabardina', 3.8, 2, 0, 'po', 'algodon poliester nailon'], cuero: ['encima', 'Chaqueta de cuero', 2.8, 2, 0, 'po', 'cuero ante'],
+    vaquera: ['encima', 'Cazadora vaquera', 2, 2, 0, 'po', 'vaquero'], cazadora: ['encima', 'Cazadora', 2, 2, 0, 'po', 'poliester nailon algodon ante'],
+    cardigan: ['encima', 'Cárdigan', 3, 2, 0, 'poi', 'punto algodon'], plumas: ['encima', 'Plumas o parka', 2, 3, 0, 'i', 'nailon poliester'],
+    chaleco: ['encima', 'Chaleco', 2.4, 2, 0, 'po', 'nailon punto poliester'],
+    zapatillas: ['calzado', 'Zapatillas', 1.8, 2, 0, 'pvoi', 'lona cuero poliester'], running: ['calzado', 'Zapatillas de deporte', 1, 2, 1, 'pvoi', 'poliester'],
+    zapatos: ['calzado', 'Zapatos de vestir', 4.2, 2, 0, 'pvoi', 'cuero ante'], mocasines: ['calzado', 'Mocasines', 3.5, 2, 0, 'pvo', 'cuero ante'],
+    botas: ['calzado', 'Botas o botines', 3.2, 3, 0, 'oi', 'cuero ante'], tacones: ['calzado', 'Tacones', 4.5, 1, 0, 'pvoi', 'cuero ante seda'],
+    sandalias: ['calzado', 'Sandalias', 2, 1, 0, 'v', 'cuero lona'],
+    bolso: ['extra', 'Bolso', 3, 1, 0, 'pvoi', 'cuero lona nailon'], corbata: ['extra', 'Corbata', 4.8, 1, 0, 'pvoi', 'seda poliester'],
+    cinturon: ['extra', 'Cinturón', 3, 1, 0, 'pvoi', 'cuero lona'], bufanda: ['extra', 'Bufanda o pañuelo', 3, 3, 0, 'oi', 'punto seda'],
+    gorro: ['extra', 'Gorro', 1.8, 3, 0, 'i', 'punto'], gorra: ['extra', 'Gorra', 1.3, 1, 0, 'pv', 'algodon poliester'], joya: ['extra', 'Joya o reloj', 4, 1, 0, 'pvoi', 'metal cuero']
   };
-  const CATS = { arriba: 'Parte de arriba', abajo: 'Parte de abajo', entero: 'De una pieza', encima: 'Encima', calzado: 'Calzado', extra: 'Complementos' };
+  const CATS = { arriba: 'Parte de arriba', abajo: 'Parte de abajo', entero: 'De una pieza', encima: 'Abrigos y chaquetas', calzado: 'Calzado', extra: 'Complementos' };
+  const MATS = { algodon: 'Algodón', punto: 'Lana o punto', poliester: 'Poliéster', vaquero: 'Tela vaquera', lino: 'Lino', cuero: 'Cuero', ante: 'Ante', seda: 'Seda o satén', gasa: 'Gasa', encaje: 'Encaje', pana: 'Pana', terciopelo: 'Terciopelo', nailon: 'Nailon', lona: 'Lona', metal: 'Metal' };
+  const PATS = { liso: 'Liso', rayas: 'Rayas', cuadros: 'Cuadros', flores: 'Flores', lunares: 'Lunares', estampado: 'Dibujo o texto' };
+  const SEAS = { p: 'Primavera', v: 'Verano', o: 'Otoño', i: 'Invierno' };
+  // Valores por defecto de una prenda según su subtipo y su material
+  function defaults(sub, mat) {
+    const [, , f, w, , s] = SUBS[sub], c = SUBS[sub][0]; let formal = f, warm = w, sea = s;
+    if (['seda', 'terciopelo', 'encaje'].includes(mat)) formal = Math.min(5, f + .5);
+    if (c === 'arriba' || c === 'entero' || c === 'abajo') {
+      if (mat === 'lino' || mat === 'gasa') { warm = 1; sea = 'pv'; }
+      if (['punto', 'pana', 'terciopelo'].includes(mat) && w > 1) { warm = Math.min(3, w + 1); sea = 'oi'; }
+    }
+    return { formal, warm, sea };
+  }
+  // De las probabilidades del modelo a una ficha propuesta, con lo seguro que está de cada dato
+  function infer(r) {
+    const top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0], tot = o => Object.values(o).reduce((a, b) => a + b, 0);
+    const [sub, ps] = top(r.subs), pri = SUBS[sub][6].split(' '), m = {};
+    for (const k in MATS) { const n = pri.indexOf(k), p = k === 'metal' ? (n === 0 ? .5 : 0) : r.mats[k] || 0; m[k] = Math.pow(p, .5) * (n < 0 ? .08 : [1, .6, .45, .35, .3][n]); }
+    const [mat, pm] = top(m), pt = { ...r.pats, liso: (r.pats.liso || 0) * 2.5 }, [pat, pp] = top(pt), c = {};
+    for (const k in r.subs) c[SUBS[k][0]] = (c[SUBS[k][0]] || 0) + r.subs[k];
+    return { sub, mat, pat, ...defaults(sub, mat), conf: { cat: c[SUBS[sub][0]] / tot(r.subs), sub: ps / tot(r.subs), mat: pm / tot(m), pat: pp / tot(pt) } };
+  }
   // Colores: [nombre, hex, tono o null si es neutro]
   const COLORS = {
     negro: ['Negro', '#1c1b1d', null], gris: ['Gris', '#8b8b8f', null], blanco: ['Blanco', '#f3f2ee', null],
@@ -105,15 +134,17 @@ const L = (() => {
     return d < 35 ? 0.1 : d > 145 ? -0.3 : -1;
   };
   const FEST = ['rojo', 'burdeos', 'verde', 'dorado', 'plata'];
-  const sport = i => !!SUBS[i.sub][5];
+  const sport = i => !!SUBS[i.sub][4];
   const cat = i => SUBS[i.sub][0];
+  const NOW = { frio: 'i', templado: 'po', calor: 'v' };
   const WARM = { frio: 2.7, templado: 1.9, calor: 1 };
 
   function fit(i, o, temp, used) {
     let s = -Math.pow(Math.abs(i.formal - o.f), 1.5) * 1.1;
     const c = cat(i), w = i.warm - WARM[temp];
     s -= Math.abs(w) * (c === 'arriba' || c === 'encima' ? 0.6 : c === 'extra' ? 0.1 : 0.35);
-    if (temp === 'frio' && (i.sub === 'sandalias' || i.sub === 'corto')) s -= 4;
+    if (i.sea && ![...NOW[temp]].some(x => i.sea.includes(x))) s -= c === 'calzado' || c === 'encima' ? 3 : 2;
+    if (temp === 'frio' && ['sandalias', 'corto', 'cortodep'].includes(i.sub)) s -= 3;
     if (temp === 'calor' && i.warm === 3) s -= 2;
     if (sport(i) !== !!o.sport) s -= o.sport ? 2 : 5;
     if (o.sober) s += ['negro', 'marino', 'gris'].includes(i.color) ? 0.8 : i.color === 'blanco' && c === 'arriba' ? 0 : -3;
@@ -144,7 +175,7 @@ const L = (() => {
       let ex = null;
       for (const e of by.extra) {
         if (e.i.sub === 'corbata' && (o.f < 4 || !['camisa', 'traje'].includes(set[0].sub))) continue;
-        if (o.sport || e.i.sub === 'bufanda' && temp !== 'frio') continue;
+        if (o.sport || ['bufanda', 'gorro'].includes(e.i.sub) && temp !== 'frio') continue;
         const v = e.s + 1.2 + pairs([...set, e.i], o) - pairs(set, o);
         if (v > 0 && (!ex || v > ex.v)) ex = { v, i: e.i };
       }
@@ -172,7 +203,7 @@ const L = (() => {
   function pairs(set, o) {
     let s = 0, pat = 0; const hues = new Set();
     for (let a = 0; a < set.length; a++) {
-      if (set[a].pattern) pat++;
+      if (set[a].pat && set[a].pat !== 'liso') pat++;
       if (COLORS[set[a].color][2] !== null) hues.add(set[a].color);
       for (let b = a + 1; b < set.length; b++) {
         s += clash(set[a].color, set[b].color) * 0.6;
@@ -290,6 +321,6 @@ const L = (() => {
     }
     return out;
   }
-  return { SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
+  return { MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
 })();
 if (typeof module !== 'undefined') module.exports = L;

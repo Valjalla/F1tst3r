@@ -1,0 +1,4 @@
+modelo-*.bin: codificador de imagen de TinyCLIP ViT-40M-32 (Microsoft), licencia MIT. https://github.com/wkcn/TinyCLIP
+modelo.json: clasificador entrenado con clothing-dataset (Alexey Grigorev), CC0. https://github.com/alexeygrigorev/clothing-dataset
+ort.mjs, ort.wasm: ONNX Runtime Web 1.23.2 (Microsoft), licencia MIT.
+../titulos.woff2: tipografía Unbounded, SIL Open Font License 1.1.

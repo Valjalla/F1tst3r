@@ -13,7 +13,7 @@ A.equal(P('Comida mañana 14:30'),'Comida/2026-12-25/14:30/');
 A.equal(L.parseText('hola',T).bad.length,1);
 const ics=`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART;TZID=Europe/Madrid:20261230T210000\r\nSUMMARY:Cena\\, de\r\n  Navidad\r\nBEGIN:VALARM\r\nSUMMARY:x\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:2\r\nDTSTART:20240902T100000\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE\r\nEXDATE:20261228T100000\r\nSUMMARY:Yoga\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20200106\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:Reyes\r\nEND:VEVENT\r\nEND:VCALENDAR`;
 A.deepEqual(L.parseICS(ics,T,'2027-01-10').map(e=>e.title+e.date),['Cena, de Navidad2026-12-30','Yoga2026-12-30','Yoga2027-01-04','Yoga2027-01-06','Reyes2027-01-06']);
-let n=0;const it=(sub,color,x={})=>({id:'i'+n++,sub,color,formal:L.SUBS[sub][2],warm:L.SUBS[sub][3],...x});
+let n=0;const it=(sub,color,x={})=>({id:'i'+n++,sub,color,formal:L.SUBS[sub][2],warm:L.SUBS[sub][3],sea:L.SUBS[sub][5],...x});
 const W=[it('camiseta','blanco'),it('camisa','blanco'),it('camisa','celeste'),it('jersey','burdeos'),it('sudadera','gris'),it('tecnica','azul'),it('vaquero','denim'),it('vestir','negro'),it('chino','beige'),it('malla','negro'),it('vestido','verde'),it('abrigo','negro'),it('americana','marino'),it('cazadora','marron'),it('zapatillas','blanco'),it('zapatos','negro'),it('running','gris'),it('corbata','rojo')];
 const nm=l=>l.ids.map(i=>{const x=W.find(y=>y.id==i);return x.sub+'-'+x.color}).join(' + ');
 for(const o of Object.keys(L.OCC)){const r=L.looks(W,o,'frio');console.log(o.padEnd(14),r.slice(0,3).map(nm).join('  ||  '));A(r.length)}
@@ -21,4 +21,8 @@ A(!nm(L.looks(W,'navEmpresa','frio')[0]).match(/zapatillas|sudadera|tecnica/));
 A(nm(L.looks(W,'deporte','templado')[0]).match(/tecnica.*malla.*running/));
 A(L.gaps([W[0],W[6],W[14]],'navEmpresa').soft.length==2);A.deepEqual(L.looks([],'casual','frio'),[]);
 console.time('200');const big=Array.from({length:12},()=>W).flat().map((x,i)=>({...x,id:'b'+i}));for(let i=0;i<14;i++)L.looks(big,'casual','frio');console.timeEnd('200');
+const inf=L.infer({subs:{camisa:.7,blusa:.3},mats:{poliester:.6,algodon:.3,cuero:.1},pats:{liso:.4,rayas:.6}});
+A.equal(inf.sub,'camisa');A.equal(inf.mat,'algodon');A.equal(inf.pat,'liso');A.equal(inf.sea,'pvoi');A.equal(L.defaults('camisa','lino').sea,'pv');
+for(const k in L.SUBS){A(L.CATS[L.SUBS[k][0]]);for(const m of L.SUBS[k][6].split(' '))A(L.MATS[m],m);for(const s of L.SUBS[k][5])A(L.SEAS[s])}
+const H=require('../public/ia/modelo.json').groups;for(const g in H)for(const k of H[g][0])A((g=='MAT'?L.MATS:g=='PAT'?L.PATS:L.SUBS)[k],g+k);
 console.log('ok');
