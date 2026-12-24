@@ -1,0 +1,12 @@
+import A from 'node:assert';
+import h, { allowed, slim } from '../netlify/functions/calendario.mjs';
+A(allowed('webcal://p01-caldav.icloud.com/published/2/x')); A(allowed('https://calendar.google.com/calendar/ical/x/basic.ics'));
+for (const u of ['http://calendar.google.com/x', 'https://evil-icloud.com/', 'https://calendar.google.com.evil.io/', 'https://169.254.169.254/', 'https://calendar.google.com@evil.io/', 'file:///etc/passwd', 'https://calendar.google.com:8443/']) A(!allowed(u), u);
+const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20200101T100000Z\r\nSUMMARY:Viejo\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20261226T203000Z\r\nDESCRIPTION:privado\r\nSUMMARY:Cena\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20200101\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:Anual\r\nEND:VEVENT\r\nEND:VCALENDAR';
+const s = slim(ics, '2026-12-24'); A(!/Viejo|privado/.test(s) && /Cena/.test(s) && /Anual/.test(s));
+const call = b => h(new Request('https://x/api/calendario', { method: 'POST', body: JSON.stringify(b) }));
+A.equal((await call({ url: 'https://evil.io/a.ics' })).status, 400);
+let n = 0; globalThis.fetch = async () => n++ ? new Response(ics) : new Response(null, { status: 302, headers: { location: 'https://evil.io/' } });
+A.equal((await call({ url: 'https://calendar.google.com/a' })).status, 400);
+A.match(await (await call({ url: 'https://calendar.google.com/a', from: '2026-12-24' })).text(), /Cena/);
+console.log('ok');

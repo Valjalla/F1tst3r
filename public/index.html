@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Armario</title>
+<meta name="claude:search" content="Armario virtual para el móvil. Se fotografía cada prenda y la app propone un conjunto para cada día, adaptado a los eventos del calendario, como una cena de Navidad. Fondo granate, prendas sobre paneles claros y navegación inferior. También: outfit planner, digital wardrobe, closet app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5a1230">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Armario">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="main"><p class="boot">Abriendo el armario…</p></main>
+<nav id="nav" aria-label="Secciones"></nav>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status"></div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<input type="file" id="ics" accept=".ics,text/calendar" hidden>
+<input type="file" id="backup" accept=".json,application/json" hidden>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
