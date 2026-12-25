@@ -30,8 +30,7 @@ async function photo(file) {
     const im = await loadImg(u), k = Math.min(1, 640 / Math.max(im.naturalWidth, im.naturalHeight));
     const c = canvas(Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k)), x = c.getContext('2d', { willReadFrequently: true });
     x.drawImage(im, 0, 0, c.width, c.height);
-    const img = c.toDataURL('image/jpeg', .84), cut = cutout(c, x);
-    return { img, auto: '', cut: cut?.url || '', tones: cut?.color || tone(x.getImageData(0, 0, c.width, c.height), null) };
+    return { img: c.toDataURL('image/jpeg', .84), auto: '', cut: '', color: 'gris' };
   } finally { URL.revokeObjectURL(u); }
 }
 // La foto entera dentro de un cuadrado de 224 px, que es lo que lee el modelo
@@ -45,56 +44,40 @@ function square(c) {
 }
 // ---------- Reconocimiento: un proceso aparte, dentro del teléfono ----------
 let ia = null, iaN = 0, iaIdle; const wait = new Map(); let onProgress = () => {};
-function recognise(px) {
+const recognise = px => ask(px).then(L.infer);
+function ask(px, cut) {
   clearTimeout(iaIdle);
   if (!ia) {
     ia = new Worker('ia/ia.js', { type: 'module' });
     const drop = () => { ia?.terminate(); ia = null; for (const w of wait.values()) w[1](Error('ia')); wait.clear(); };
     ia.onerror = drop;
-    ia.onmessage = ({ data: m }) => { if (m.progress !== undefined) return onProgress(m.progress); const w = wait.get(m.id); if (!w) return; wait.delete(m.id); m.error ? w[1](Error(m.error)) : w[0](L.infer(m.res)); clearTimeout(iaIdle); iaIdle = setTimeout(() => { if (!wait.size) { ia?.terminate(); ia = null; } }, 9e4); };
+    ia.onmessage = ({ data: m }) => { if (m.progress !== undefined) return onProgress(m.progress); const w = wait.get(m.id); if (!w) return; wait.delete(m.id); m.error ? w[1](Error(m.error)) : w[0](m.res); clearTimeout(iaIdle); iaIdle = setTimeout(() => { if (!wait.size) { ia?.terminate(); ia = null; } }, 9e4); };
   }
-  return new Promise((ok, no) => { const id = ++iaN; wait.set(id, [ok, no]); ia.postMessage({ id, px }); });
+  return new Promise((ok, no) => { const id = ++iaN; wait.set(id, [ok, no]); ia.postMessage({ id, px, cut }); });
 }
-// Quita un fondo liso entrando desde los bordes; si no lo ve claro, no toca la foto
-function cutout(c, x) {
-  const { width: w, height: h } = c, im = x.getImageData(0, 0, w, h), d = im.data, N = w * h, edge = [];
-  for (let i = 0; i < w; i += 3) edge.push(i, (h - 1) * w + i);
-  for (let j = 0; j < h; j += 3) edge.push(j * w, j * w + w - 1);
-  const med = k => { const a = edge.map(p => d[p * 4 + k]).sort((m, n) => m - n); return a[a.length >> 1]; };
-  const B = [med(0), med(1), med(2)], far = p => Math.hypot(d[p * 4] - B[0], d[p * 4 + 1] - B[1], d[p * 4 + 2] - B[2]);
-  if (edge.filter(p => far(p) < 48).length < edge.length * .86) return null;
-  const out = new Uint8Array(N), q = new Int32Array(N); let a = 0, b = 0;
-  const push = (p, r) => { if (!out[p] && far(p) < 62 && (r < 0 || Math.abs(d[p * 4] - d[r * 4]) + Math.abs(d[p * 4 + 1] - d[r * 4 + 1]) + Math.abs(d[p * 4 + 2] - d[r * 4 + 2]) < 34)) { out[p] = 1; q[b++] = p; } };
-  for (const p of edge) push(p, -1);
-  while (a < b) { const p = q[a++], i = p % w; if (i) push(p - 1, p); if (i < w - 1) push(p + 1, p); if (p >= w) push(p - w, p); if (p < N - w) push(p + w, p); }
-  if (b < N * .12 || b > N * .9) return null;
-  // Fuera los restos sueltos: solo quedan las piezas grandes (dos zapatos, por ejemplo)
-  const id = new Int32Array(N), size = [0]; let big = 0;
-  for (let s = 0; s < N; s++) if (!out[s] && !id[s]) {
-    const n = size.length; let a = 0, e = 0; q[e++] = s; id[s] = n;
-    while (a < e) { const p = q[a++], i = p % w; for (const m of [i ? p - 1 : -1, i < w - 1 ? p + 1 : -1, p - w, p + w]) if (m >= 0 && m < N && !out[m] && !id[m]) { id[m] = n; q[e++] = m; } }
-    size.push(e); big = Math.max(big, e);
-  }
-  for (let p = 0; p < N; p++) if (!out[p] && size[id[p]] < big * .2) out[p] = 1;
-  const color = tone(im, out);
-  let x0 = w, x1 = 0, y0 = h, y1 = 0;
-  for (let p = 0; p < N; p++) {
-    if (out[p]) { d[p * 4 + 3] = 0; continue; }
-    const i = p % w, j = (p / w) | 0; let n = 0;
-    if (i && out[p - 1]) n++; if (i < w - 1 && out[p + 1]) n++; if (j && out[p - w]) n++; if (j < h - 1 && out[p + w]) n++;
-    if (n) d[p * 4 + 3] = n > 2 ? 0 : 130;
-    if (n < 3) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
-  }
-  x.putImageData(im, 0, 0);
-  const o = canvas(x1 - x0 + 1, y1 - y0 + 1); o.getContext('2d').drawImage(c, -x0, -y0);
-  return { url: o.toDataURL('image/png'), color };
+// Recorta la prenda con el modelo y mide su color sin contar el fondo. cut vacío = no la distingue bien
+async function whiten(src) {
+  const im = await loadImg(src), w = im.naturalWidth, h = im.naturalHeight, c = canvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const px = x.getImageData(0, 0, w, h), s = canvas(320, 320), y = s.getContext('2d', { willReadFrequently: true }); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, 320, 320);
+  const fallback = () => ({ cut: '', tones: tone(px, null) });
+  let m; try { m = await ask(y.getImageData(0, 0, 320, 320).data, true); } catch { return { ...fallback(), err: true }; }
+  const k = y.createImageData(320, 320); let on = 0; for (let p = 0; p < m.length; p++) { k.data[p * 4 + 3] = m[p]; if (m[p] > 127) on++; }
+  if (on < m.length * .02 || on > m.length * .97) return fallback();
+  y.putImageData(k, 0, 0);
+  const big = canvas(w, h), z = big.getContext('2d', { willReadFrequently: true }); z.imageSmoothingQuality = 'high'; z.drawImage(s, 0, 0, w, h);
+  const a = z.getImageData(0, 0, w, h).data, out = new Uint8Array(w * h); let x0 = w, x1 = 0, y0 = h, y1 = 0;
+  for (let p = 0; p < out.length; p++) { const v = a[p * 4 + 3]; if (v < 200) out[p] = 1; if (v > 40) { const i = p % w, j = (p / w) | 0; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; } }
+  z.globalCompositeOperation = 'source-in'; z.drawImage(c, 0, 0);
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, f = Math.min(1, 560 / Math.max(cw, ch)), o = canvas(Math.round(cw * f), Math.round(ch * f)), q = o.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(big, x0, y0, cw, ch, 0, 0, o.width, o.height);
+  return { cut: o.toDataURL('image/png'), tones: tone(px, out, [x0, x1, y0, y1]) };
 }
 const lab = (r, g, b) => { const f = v => (v /= 255) > .04045 ? ((v + .055) / 1.055) ** 2.4 : v / 12.92, [R, G, B] = [f(r), f(g), f(b)], t = v => v > .008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116, X = t((.4124 * R + .3576 * G + .1805 * B) / .9505), Y = t(.2126 * R + .7152 * G + .0722 * B), Z = t((.0193 * R + .1192 * G + .9505 * B) / 1.089); return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
 const LABS = Object.entries(COLORS).filter(([k]) => !['dorado', 'plata', 'multi'].includes(k)).map(([k, c]) => [k, lab(...[1, 3, 5].map(n => parseInt(c[1].slice(n, n + 2), 16)))]);
-function tone(im, out) {
+function tone(im, out, box) {
   const v = {}, { width: w, height: h, data: d } = im;
-  const m0 = out ? 0 : .27; // sin recorte, solo el centro, para no contar el fondo
-  for (let j = (h * (out ? 0 : .22)) | 0; j < h * (out ? 1 : .78); j += 4) for (let i = (w * m0) | 0; i < w * (1 - m0); i += 4) {
+  // sin recorte, solo el centro, para no contar el fondo
+  const [x0, x1, y0, y1] = box || [w * .27, w * .73, h * .22, h * .78].map(Math.round);
+  for (let j = y0; j < y1; j += 4) for (let i = x0; i < x1; i += 4) {
     const p = j * w + i; if (out && out[p]) continue;
     const c = lab(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]); let m = 1e9, n; const ch = Math.hypot(c[1], c[2]), tint = ch > 11 && c[0] > 30 && c[0] < 88;
     for (const [k, l] of LABS) { if (tint && (k === 'gris' || k === 'negro' || ch > 16 && k === 'blanco')) continue; const e = Math.hypot((c[0] - l[0]) * .7, c[1] - l[1], c[2] - l[2]); if (e < m) { m = e; n = k; } }
@@ -181,7 +164,8 @@ const V = {
     return `<header><div class="in"><h1>Ajustes</h1><p>Tus fotos y datos se guardan solo en este dispositivo.</p></div></header><div class="in">
     <div class="sec"><h2>Tu día a día</h2><p>Qué sueles necesitar cuando no hay planes.</p><div class="two"><div><label class="l" for="s-lab">De lunes a viernes</label><select id="s-lab" data-s="lab">${opt(OCCN, S.set.lab)}</select></div><div><label class="l" for="s-fin">Fin de semana</label><select id="s-fin" data-s="fin">${opt(OCCN, S.set.fin)}</select></div></div><fieldset><legend>Temperatura</legend><div class="wrap">${Object.entries(T).map(([k, n]) => btn('temp', n, 'chip', k).replace('>', ` aria-pressed="${S.set.temp === k}">`)).join('')}</div></fieldset></div>
     <div class="sec"><h2>Copia de seguridad</h2><p>${S.set.backupAt ? 'Última copia: ' + new Date(S.set.backupAt).toLocaleDateString('es') + '.' : 'Aún no has hecho ninguna.'} Si borras la app del iPhone se borra tu armario, así que guarda una copia en Archivos de vez en cuando.${S.drafts.length ? ' Lo que está por confirmar no entra en la copia.' : ''}</p><div class="row">${framed ? '' : btn('export', 'Guardar copia', 'btn')}${btn('import', 'Recuperar copia', 'btn line')}</div></div>
-    <p class="note" style="padding-bottom:20px">Outfitster 1.4. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
+    ${(n => n ? `<div class="sec"><h2>Fondo blanco</h2><p>${n === 1 ? 'Hay 1 prenda' : `Hay ${n} prendas`} con la foto antigua. Puedes volver a la original desde la ficha de cada una.</p>${btn('whiteall', 'Poner fondo blanco', 'btn')}</div>` : '')(S.items.filter(i => !i.wb).length)}
+    <p class="note" style="padding-bottom:20px">Outfitster 1.5. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
   }
 };
 const empty = () => `<div class="in empty"><img src="logo.svg" alt="" width="150" height="150"><h2>Tu armario está vacío</h2><p>Haz una foto a cada prenda, extendida sobre un fondo liso. Outfitster reconoce qué es y tú solo lo confirmas. También bolsos, joyas y complementos.</p>${btn('add', 'Añadir la primera', 'btn pop')}</div>`;
@@ -226,7 +210,7 @@ function editor() {
   if (i.sub) R.push(['mat', 'Material', MATS[i.mat], () => press('emat', MATS, i.mat)], ['sea', 'Época', i.sea.length === 4 ? 'Todo el año' : [...i.sea].map(s => SEAS[s]).join(', '), () => press('esea', SEAS, [...i.sea])],
     ['pat', 'Estampado', PATS[i.pat], () => press('epat', PATS, i.pat)], ['sty', 'Estilo', STY[sty(i)], () => press('eform', STY, sty(i))], ['warm', 'Abrigo', WARMN[i.warm], () => press('ewarm', WARMN, i.warm)]);
   show(ed.isNew ? 'Revisa la prenda' : esc(label(i)), `${shot(i)}
-  <div class="row mid">${i.auto || i.cut ? btn('cut', i.cut ? 'Ver foto original' : 'Quitar fondo', 'btn line') : ''}${ed.isNew ? '' : chip('eflag', 'fav', 'Favorita', i.fav) + chip('eflag', 'wash', 'Lavando', i.wash)}</div>
+  <div class="row mid">${btn('cut', i.cut ? 'Usar foto original' : 'Poner fondo blanco', 'btn line')}${ed.isNew ? '' : chip('eflag', 'fav', 'Favorita', i.fav) + chip('eflag', 'wash', 'Lavando', i.wash)}</div>
   ${ed.isNew ? `<p class="hint">${rev.done + S.drafts.length > 1 ? `<b>${rev.done + 1} de ${rev.done + S.drafts.length}.</b> ` : ''}${ed.fail ? 'No he podido analizar la foto. Elige tú los datos.' : 'He rellenado esto a partir de la foto. Toca lo que no cuadre para cambiarlo.'}</p>` : ''}
   <div class="rows">${R.map(([k, n, v, o]) => { const op = ed.open === k; return `<div class="fld"><button type="button" data-a="eopen" data-v="${k}" aria-expanded="${op}"><span>${n}</span><b id="v-${k}">${v || (k === 'size' ? 'Añadir' : 'Elegir')}</b>${cf[k] < ({ mat: .5, pat: .5 }[k] || .6) ? '<em>Compruébalo</em>' : ''}</button>${op ? `<div class="wrap">${o()}</div>` : ''}</div>`; }).join('')}</div>
   ${i.sub ? `<label class="l" for="e-name" style="margin-top:18px">Nombre, si quieres</label><input type="text" id="e-name" maxlength="50" autocomplete="off" value="${esc(i.name || '')}">` : ''}
@@ -244,7 +228,7 @@ async function intake(files) {
   navigator.storage?.persist?.().catch(() => {});
   for (const f of files) {
     try {
-      const { tones, ...p } = await photo(f), d = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: Date.now(), draft: 1, color: tones.main, many: tones.many, ...p };
+      const p = await photo(f), d = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: Date.now(), draft: 1, ...p };
       await putItem(d); S.drafts.push(d);
     } catch { bad++; }
     job.reading--; batchSheet();
@@ -261,8 +245,9 @@ async function analyse() {
   for (let d; d = S.drafts.find(x => !x.done);) {
     let g; try { const im = await loadImg(d.img), c = canvas(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0); g = await recognise(square(c)); }
     catch { job.err = true; break; }
+    const wh = await whiten(d.img).catch(() => null);
     if (d.done || !S.drafts.includes(d)) continue;
-    const { conf, ...v } = g; Object.assign(d, v, { conf, done: 1 });
+    const { conf, ...v } = g; Object.assign(d, v, { conf, done: 1 }); if (wh) Object.assign(d, { cut: wh.cut, wb: wh.err ? 0 : 1, color: wh.tones.main, many: wh.tones.many });
     if (d.mat === 'vaquero' && ['azul', 'marino', 'celeste', 'gris'].includes(d.color)) d.color = 'denim';
     if (d.many && d.pat !== 'liso') conf.color = 0; // puede ser multicolor: lo decide la persona
     await putItem(d).catch(trouble); job.dl = 0; batchSheet();
@@ -277,9 +262,9 @@ function batchSheet(force) {
   if (!force && job.hidden) return;
   if (force) job.hidden = false;
   const rd = job.reading > 0, n = rd ? S.drafts.length : S.drafts.length - left(), all = S.drafts.length + job.reading, top = sheet.scrollTop;
-  const msg = rd ? 'Guardando las fotos en el móvil. No cierres la app todavía.' : job.err ? 'No he podido cargar el reconocimiento. Comprueba la conexión y vuelve a intentarlo.' : job.dl && job.dl < 1 ? `Descargando el reconocimiento: ${Math.round(job.dl * 100)} % de 57 MB. Solo se hace la primera vez.` : 'Deja la app abierta mientras tanto. Después confirmas las prendas una a una.';
+  const msg = rd ? 'Guardando las fotos en el móvil. No cierres la app todavía.' : job.err ? 'No he podido cargar el reconocimiento. Comprueba la conexión y vuelve a intentarlo.' : job.dl && job.dl < 1 ? `Descargando el reconocimiento: ${Math.round(job.dl * 100)} % de 62 MB. Solo se hace la primera vez.` : 'Deja la app abierta mientras tanto. Después confirmas las prendas una a una.';
   show(all === 1 ? 'Analizando la prenda' : rd ? 'Guardando las fotos' : 'Analizando las fotos', `<div id="batch"><p class="big" role="status"><b>${n}</b> de ${all}</p><div class="meter"><i style="width:${all ? Math.round(n / all * 100) : 0}%"></i></div><p class="hint">${msg}</p>
-  <div class="thumbs">${S.drafts.map(d => `<span class="${d.done ? 'ok' : ''}"><img src="${esc(d.cut || d.img)}" alt=""></span>`).join('')}${'<span></span>'.repeat(job.reading)}</div></div>
+  <div class="thumbs">${S.drafts.map(d => `<span class="${d.done ? 'ok' : ''}"><img${d.cut ? ' class="w"' : ''} src="${esc(d.cut || d.img)}" alt=""></span>`).join('')}${'<span></span>'.repeat(job.reading)}</div></div>
   <div class="foot row">${job.err ? btn('manual', 'Rellenar a mano', 'btn line') + btn('retry', 'Reintentar', 'btn pop') : rd ? '' : n ? btn('review', n === 1 ? 'Revisar la que está lista' : `Revisar ya ${n}`, 'btn pop') : btn('manual', 'Rellenar a mano', 'btn line')}</div>`);
   sheet.scrollTop = top;
 }
@@ -351,7 +336,16 @@ const A = {
   ecol(v) { delete ed.conf?.color; ed.i.color = v; ed.open = ''; editor(); }, emat(v) { ed.i.mat = v; delete ed.conf?.mat; Object.assign(ed.i, L.defaults(ed.i.sub, v)); ed.open = ''; editor(); },
   esea(v) { const s = ed.i.sea.includes(v) ? ed.i.sea.replace(v, '') : ed.i.sea + v; if (s) ed.i.sea = [...'pvoi'].filter(x => s.includes(x)).join(''); editor(); },
   epat(v) { ed.i.pat = v; delete ed.conf?.pat; ed.open = ''; editor(); }, eform(v) { ed.i.formal = +v; ed.open = ''; editor(); }, ewarm(v) { ed.i.warm = +v; ed.open = ''; editor(); }, eflag(v) { ed.i[v] = !ed.i[v]; editor(); },
-  cut() { const i = ed.i; if (i.cut) { i.auto = i.cut; i.cut = ''; } else { i.cut = i.auto; i.auto = ''; } editor(); }, skip() { keepDraft(); rev.later.add(ed.i.id); ed = null; review(); },
+  async cut(_, b) {
+    const i = ed.i; if (i.cut) { i.auto = i.cut; i.cut = ''; } else if (i.auto) { i.cut = i.auto; i.auto = ''; }
+    else { b.disabled = true; b.textContent = 'Recortando…'; const w = await whiten(i.img).catch(() => ({ err: true })); if (w.err) toast('No he podido cargar el recorte. Comprueba la conexión.'); else { i.wb = 1; if (w.cut) i.cut = w.cut; else toast('No distingo bien la prenda del fondo en esta foto.'); } if (ed?.i !== i) return; }
+    editor();
+  },
+  async whiteall(_, b) {
+    const li = S.items.filter(i => !i.wb); let n = 0, ok = 0; b.disabled = true;
+    for (const i of li) { b.textContent = `Preparando ${++n} de ${li.length}`; const w = await whiten(i.img).catch(() => ({ err: true })); if (w.err) { toast('No he podido cargar el recorte. Comprueba la conexión.'); break; } if (!S.items.includes(i)) continue; i.wb = 1; if (w.cut) { i.cut = w.cut; i.auto = ''; ok++; } await putItem(i).catch(trouble); }
+    if (ok) toast(ok === 1 ? '1 prenda con fondo blanco.' : ok + ' prendas con fondo blanco.'); else if (li.length && li.every(i => i.wb)) toast('No distingo bien la prenda del fondo en esas fotos. Se quedan como estaban.'); if (!sheet.open) render();
+  }, skip() { keepDraft(); rev.later.add(ed.i.id); ed = null; review(); },
   manual() { for (const d of S.drafts) if (!d.done) { Object.assign(d, { done: 1, fail: 1 }); putItem(d).catch(trouble); } job.err = false; review(); }, delno() { ed.sure = false; editor(); },
   filters() { filterSheet(); }, fall() { F.cat = []; F.sub = []; render(); }, fcat(v) { F.cat = F.cat.includes(v) ? [] : [v]; F.sub = F.sub.filter(s => !F.cat.length || F.cat.includes(SUBS[s][0])); render(); },
   ftog(v) { const [g, k] = v.split('|'); F[g] = F[g].includes(k) ? F[g].filter(x => x !== k) : [...F[g], k]; render(); filterSheet(); }, unf(v) { const [g, k] = v.split('|'); F[g] = F[g].filter(x => x !== k); render(); },
