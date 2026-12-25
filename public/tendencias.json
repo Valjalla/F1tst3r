@@ -1,0 +1,34 @@
+{
+  "fecha": "2026-12-25",
+  "temporada": "Invierno 2026-27",
+  "resumen": [
+    "Mandan el marrón chocolate, el burdeos y el berenjena, con toques de rosa y rojo.",
+    "Vuelven las americanas de hombro marcado, el ante, el cuero y los detalles de encaje.",
+    "Para las fiestas, terciopelo y satén, con un solo detalle brillante."
+  ],
+  "subs": { "americana": 0.6, "cuero": 0.5, "botas": 0.4, "faldalarga": 0.4, "broche": 0.4, "blusa": 0.3, "falda": 0.3, "gabardina": 0.3, "mocasines": 0.3, "chaleco": 0.3, "bufanda": 0.3, "panuelo": 0.3, "top": 0.2 },
+  "colores": { "marron": 0.7, "burdeos": 0.6, "morado": 0.6, "rosa": 0.5, "rojo": 0.4, "gris": 0.4, "verde": 0.4, "beige": 0.4, "amarillo": 0.3, "marino": 0.2, "dorado": 0.2, "plata": 0.2 },
+  "mats": { "ante": 0.6, "encaje": 0.5, "terciopelo": 0.5, "cuero": 0.4, "seda": 0.5, "pana": 0.4, "punto": 0.2 },
+  "pats": { "cuadros": 0.4 },
+  "combos": [
+    { "n": "rojo con marrón chocolate", "a": { "color": ["rojo"] }, "b": { "color": ["marron"] }, "v": 1 },
+    { "n": "marrón chocolate con azul marino o vaquero", "a": { "color": ["marron"] }, "b": { "color": ["marino", "denim"] }, "v": 0.9 },
+    { "n": "rosa con burdeos", "a": { "color": ["rosa"] }, "b": { "color": ["burdeos"] }, "v": 0.9 },
+    { "n": "turquesa o verde con gris", "a": { "color": ["turquesa", "verde"] }, "b": { "color": ["gris"] }, "v": 0.7 },
+    { "n": "verde con joyas doradas", "a": { "color": ["verde"] }, "b": { "cat": ["joyeria"], "mat": ["oro"] }, "v": 0.8 },
+    { "n": "encaje con chaqueta de cuero", "a": { "cat": ["entero", "arriba"], "mat": ["encaje"] }, "b": { "sub": ["cuero"] }, "v": 1 },
+    { "n": "ante con vaquero", "a": { "cat": ["encima"], "mat": ["ante"] }, "b": { "sub": ["vaquero"] }, "v": 0.9 },
+    { "n": "cazadora de cuero con vaquero", "a": { "sub": ["cuero"] }, "b": { "sub": ["vaquero"] }, "v": 0.7 },
+    { "n": "americana con falda satinada", "a": { "sub": ["americana"] }, "b": { "sub": ["falda", "faldalarga"], "mat": ["seda"] }, "v": 1 },
+    { "n": "jersey de punto con pantalón de vestir", "a": { "sub": ["jersey"] }, "b": { "sub": ["vestir"] }, "v": 0.6 },
+    { "n": "blusa con vaquero", "a": { "sub": ["blusa"] }, "b": { "sub": ["vaquero"] }, "v": 0.6 },
+    { "n": "camisa con chaleco", "a": { "sub": ["camisa"] }, "b": { "sub": ["chaleco"] }, "v": 0.6 }
+  ],
+  "fuentes": [
+    { "n": "Mango, mujer", "u": "https://shop.mango.com/es/es/discover/tendencias/mujer/las-tendencias-de-moda-en-otono-invierno-como-destacar-esta-temporada_bltd1dc684b2b6bb934" },
+    { "n": "Mango, hombre", "u": "https://shop.mango.com/es/es/discover/tendencias/hombre/moda-de-hombre-otonoinvierno-2026-2027-las-tendencias-que-marcan-la-temporada_bltfe60403e8361a2b5" },
+    { "n": "Who What Wear", "u": "https://www.whowhatwear.com/fashion/fashion-colour-combinations-winter-2026" },
+    { "n": "H&M", "u": "https://www2.hm.com/en_gb/editorial/inspiration/womens-winter-fashion.html" },
+    { "n": "Radio Líder", "u": "https://radiolider.com/colores-vestidos-navidad-2026-tendencias/" }
+  ]
+}

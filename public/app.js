@@ -9,7 +9,7 @@ const today = () => L.iso(new Date());
 
 // ---------- Datos: todo en IndexedDB, dentro del teléfono ----------
 let dbh = null;
-const S = { items: [], drafts: [], plans: {}, events: [], set: { lab: 'trabajo', fin: 'casual', temp: '', cal: '', calAt: 0, learned: {}, backupAt: 0 } };
+const S = { items: [], drafts: [], plans: {}, events: [], trend: null, set: { lab: 'trabajo', fin: 'casual', temp: '', cal: '', calAt: 0, learned: {}, backupAt: 0 } };
 const openDB = () => new Promise((ok, no) => { const r = indexedDB.open('armario', 1); r.onupgradeneeded = () => { r.result.createObjectStore('items', { keyPath: 'id' }); r.result.createObjectStore('kv'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const tx = (st, mode, f) => new Promise((ok, no) => { if (!dbh) return no(Error('sin almacenamiento')); const t = dbh.transaction(st, mode), r = f(t.objectStore(st)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); });
 const trouble = () => toast('No se ha podido guardar en este dispositivo. Revisa el espacio libre.');
@@ -96,6 +96,8 @@ const dayOcc = d => S.plans[d + '|occ'] || (L.day(d).getDay() % 6 ? S.set.lab : 
 function slots(d) {
   return [{ k: d + '|dia', occ: dayOcc(d), title: null }, ...evs(d).map(e => ({ k: d + '|' + e.id, e, ...occOf(e) }))];
 }
+// Tendencias de la temporada; si llevan más de siete meses sin revisarse, no se usan
+const trend = () => S.trend && S.trend.fecha > L.add(today(), -210) ? S.trend : null;
 const touch = () => { cache = null; render(); };
 function usedOn(d, map) { const u = {}; for (const k in map) { const g = Math.abs(Math.round((L.day(k) - L.day(d)) / 864e5)); if (g && g < 8) for (const id of map[k]) u[id] = Math.max(u[id] || 0, 1 - (g - 1) / 8); } return u; }
 function plan(d) {
@@ -107,7 +109,7 @@ function plan(d) {
   for (const x of days) cache[x] = slots(x).filter(s => s.occ).sort((a, b) => !a.e - !b.e).map(s => {
     const p = S.plans[s.k];
     if (p?.ids && p.ids.every(i => have.has(i))) { if (!p.ok) note(x, p.ids); return { ...s, ids: p.ids, ok: p.ok }; }
-    const list = L.looks(S.items, s.occ, temp(x), { ...usedOn(x, worn), ...Object.fromEntries((worn[x] || []).map(i => [i, .7])) }), n = list.length ? (p?.n || 0) % list.length : 0, ids = list[n]?.ids || [];
+    const list = L.looks(S.items, s.occ, temp(x), { ...usedOn(x, worn), ...Object.fromEntries((worn[x] || []).map(i => [i, .7])) }, 12, trend()), n = list.length ? (p?.n || 0) % list.length : 0, ids = list[n]?.ids || [];
     note(x, ids); return { ...s, ids, n, of: list.length };
   });
   return cache[d];
@@ -131,8 +133,8 @@ function lookHTML(s) {
   const ask = e && !s.sure && s.alt.length ? `<div class="ask"><b>¿Qué tipo de plan es?</b> El calendario no lo aclara.<div class="row">${s.alt.map(k => btn('occ', OCC[k].n, '', e.id + '|' + k)).join('')}</div></div>` : '';
   const title = e ? esc(e.title) : 'Para el día', sub = e ? [e.time, o.n].filter(Boolean).join(' · ') : o.n;
   return `<section class="look"><div class="in"><div class="cap"><h2>${title}</h2><p>${esc(sub)}: ${o.why}. ${btn('pickocc', 'Cambiar', 'occ', s.k)}</p></div>${ask}
-  ${s.ids.length ? board(s) : ''}
-  ${g.hard.length ? `<p class="note">Para completar el conjunto falta ${g.hard.join(' y ')}. Añade fotos en Armario.</p>` : g.soft.length ? `<p class="note">Con lo que tienes, ${g.soft.join(' y ')} se ${g.soft.length > 1 ? 'quedan' : 'queda'} corto para este plan. Es lo más parecido que hay en tu armario.</p>` : ''}
+  ${s.ids.length ? board(s) + (w => w.length ? `<p class="hot"><b>Se lleva ahora:</b> ${esc(w.join(' y '))}.</p>` : '')(L.chic(s.ids.map(id => S.items.find(i => i.id === id)).filter(Boolean), trend(), s.occ)) : ''}
+  ${g.hard.length ? `<p class="note">Para completar el conjunto falta ${g.hard.join(' y ')}. Añade fotos en Armario.</p>` : g.soft.length ? `<p class="note">Con lo que tienes, ${g.soft.join(' y ')} no ${g.soft.length > 1 ? 'llegan' : 'llega'} al nivel de este plan. Es lo más parecido que hay en tu armario.</p>` : ''}
   ${s.ids.length ? `<div class="row acts">${s.ok ? btn('unok', 'Elegido. Deshacer', 'btn line', s.k) : btn('ok', 'Me lo pongo', 'btn pop', s.k) + btn('next', 'Otra propuesta', 'btn line', s.k)}</div>` : ''}</div></section>`;
 }
 const V = {
@@ -165,7 +167,8 @@ const V = {
     <div class="sec"><h2>Tu día a día</h2><p>Qué sueles necesitar cuando no hay planes.</p><div class="two"><div><label class="l" for="s-lab">De lunes a viernes</label><select id="s-lab" data-s="lab">${opt(OCCN, S.set.lab)}</select></div><div><label class="l" for="s-fin">Fin de semana</label><select id="s-fin" data-s="fin">${opt(OCCN, S.set.fin)}</select></div></div><fieldset><legend>Temperatura</legend><div class="wrap">${Object.entries(T).map(([k, n]) => btn('temp', n, 'chip', k).replace('>', ` aria-pressed="${S.set.temp === k}">`)).join('')}</div></fieldset></div>
     <div class="sec"><h2>Copia de seguridad</h2><p>${S.set.backupAt ? 'Última copia: ' + new Date(S.set.backupAt).toLocaleDateString('es') + '.' : 'Aún no has hecho ninguna.'} Si borras la app del iPhone se borra tu armario, así que guarda una copia en Archivos de vez en cuando.${S.drafts.length ? ' Lo que está por confirmar no entra en la copia.' : ''}</p><div class="row">${framed ? '' : btn('export', 'Guardar copia', 'btn')}${btn('import', 'Recuperar copia', 'btn line')}</div></div>
     ${(n => n ? `<div class="sec"><h2>Fondo blanco</h2><p>${n === 1 ? 'Hay 1 prenda' : `Hay ${n} prendas`} con la foto antigua. Puedes volver a la original desde la ficha de cada una.</p>${btn('whiteall', 'Poner fondo blanco', 'btn')}</div>` : '')(S.items.filter(i => !i.wb).length)}
-    <p class="note" style="padding-bottom:20px">Outfitster 1.5. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
+    ${(t => t ? `<div class="sec"><h2>Lo que se lleva ahora</h2><p>${esc(t.temporada)}. Revisado el ${DF(t.fecha, { day: 'numeric', month: 'long', year: 'numeric' })}. Las propuestas lo tienen en cuenta.</p><ul class="tr">${t.resumen.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Fuentes: ${t.fuentes.map(f => `<a href="${esc(f.u)}" target="_blank" rel="noopener noreferrer">${esc(f.n)}</a>`).join(', ')}.</p></div>` : '')(trend())}
+    <p class="note" style="padding-bottom:20px">Outfitster 1.6. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
   }
 };
 const empty = () => `<div class="in empty"><img src="logo.svg" alt="" width="150" height="150"><h2>Tu armario está vacío</h2><p>Haz una foto a cada prenda, extendida sobre un fondo liso. Outfitster reconoce qué es y tú solo lo confirmas. También bolsos, joyas y complementos.</p>${btn('add', 'Añadir la primera', 'btn pop')}</div>`;
@@ -418,7 +421,9 @@ async function fresh() {
   for (const i of S.items.filter(i => i.demo || !i.img)) await tx('items', 'readwrite', s => s.delete(i.id)).catch(() => {});
   S.items = S.items.filter(i => !i.demo && i.img);
   S.drafts = S.items.filter(i => i.draft); S.items = S.items.filter(i => !i.draft);
+  S.trend = L.trends(await tx('kv', 'readonly', s => s.get('trend')).catch(() => null));
   render(); fresh(); if (left()) analyse();
+  fetch('tendencias.json').then(r => r.json()).then(j => { const t = L.trends(j); if (!t || JSON.stringify(t) === JSON.stringify(S.trend)) return; S.trend = t; save('trend'); cache = null; if (!sheet.open) render(); }).catch(() => {});
   document.addEventListener('visibilitychange', fresh); setInterval(fresh, 6e5);
   if (!framed && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

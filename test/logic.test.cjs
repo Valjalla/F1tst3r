@@ -1,7 +1,8 @@
 const L=require('../public/logic.js'),A=require('assert');
 const c=(t,d='2026-12-18',h='21:00')=>L.classify({title:t,date:d,time:h});
-for(const [t,o,d] of [['Cena de Navidad empresa','navEmpresa'],['Cena Navidad con los suegros','navFamilia'],['Cena navideña chicas uni','navAmigos'],['Cena de Navidad','navFamilia','2026-12-24'],['Cena en casa de mamá','navFamilia','2026-12-24'],['Sopar de Nadal amb amics','navAmigos'],['Boda de Marta','boda'],['Dentista',null],['Cita con el dentista',null],['Pádel','deporte'],['Reunión comité','trabajo'],['Cena con Luis','cenaAmigos'],['Nochevieja','nochevieja'],['Tutoría primaria',null]]) A.equal(c(t,d).occ,o,t);
+for(const [t,o,d] of [['Cena de Navidad empresa','navEmpresa'],['Cena Navidad con los suegros','navFamilia'],['Cena navideña chicas uni','navAmigos'],['Cena de Navidad','nochebuena','2026-12-24'],['Cena en casa de mamá','nochebuena','2026-12-24'],['Comida con los abuelos','navFamilia','2026-12-25'],['Bautizo de Leo','ceremonia'],['Graduación de Eva','graduacion'],['Prueba vestido boda',null],['Aniversario de boda','cenaElegante'],['Despedida de soltera Ana','despedida'],['Concierto de Rosalía','concierto'],['Ópera Carmen','opera'],['Vuelo a Roma','viaje'],['Barbacoa en casa de Leo','aireLibre'],['Entrenamiento','deporte'],['Excursión','aireLibre'],['San Valentín','cita'],['Sopar de Nadal amb amics','navAmigos'],['Boda de Marta','bodaNoche'],['Dentista',null],['Cita con el dentista',null],['Pádel','deporte'],['Reunión comité','trabajo'],['Cena con Luis','cenaAmigos'],['Nochevieja','nochevieja'],['Tutoría primaria',null]]) A.equal(c(t,d).occ,o,t);
 A.equal(c('Cena de Navidad').sure,false);A.equal(c('Cena de Navidad').alt.length,3);
+A.equal(c('Boda de Marta','2027-05-08','12:00').occ,'bodaDia');A.deepEqual(c('Boda de Marta','2027-05-08','').alt,['bodaDia','bodaNoche']);
 const T='2026-12-24';
 const P=s=>{const r=L.parseText(s,T).ok[0];return r&&[r.title,r.date,r.time,r.place].join('/')};
 A.equal(P('Cena de Navidad | 2026-12-26T21:30:00+01:00 | Casa Lucio'),'Cena de Navidad/2026-12-26/21:30/Casa Lucio');
@@ -28,4 +29,14 @@ const inf=L.infer({subs:{camisa:.7,blusa:.3},mats:{poliester:.6,algodon:.3,cuero
 A.equal(inf.sub,'camisa');A.equal(inf.mat,'algodon');A.equal(inf.pat,'liso');A.equal(inf.sea,'pvoi');A.equal(L.defaults('camisa','lino').sea,'pv');
 for(const k in L.SUBS){A(L.CATS[L.SUBS[k][0]]);for(const m of L.SUBS[k][6].split(' '))A(L.MATS[m],m);for(const s of L.SUBS[k][5])A(L.SEAS[s])}
 const H=require('../public/ia/modelo.json').groups;for(const g in H)for(const k of H[g][0])A((g=='MAT'?L.MATS:g=='PAT'?L.PATS:L.SUBS)[k],g+k);
+// Tendencias: el archivo publicado debe entenderse entero, sin claves desconocidas
+const raw=require('../public/tendencias.json'),TR=L.trends(raw);A.deepEqual(JSON.parse(JSON.stringify(TR)),raw,'tendencias.json tiene algo que la app no entiende');A(TR.combos.length>=5&&TR.fuentes.length>=3&&TR.resumen.length>=2);
+A(raw.fecha<=new Date(Date.now()+864e5).toISOString().slice(0,10));A.equal(L.trends({}),null);A.deepEqual(L.trends({fecha:'2026-01-01',subs:{raro:1,constructor:1}}).subs,{});
+const M=[it('jersey','rojo'),it('jersey','celeste'),it('vestir','marron'),it('vestir','negro'),it('zapatos','negro'),it('abrigo','negro')],mm=l=>l.ids.map(i=>M.find(y=>y.id==i));
+{const b=mm(L.looks(M,'cenaAmigos','frio',{},12,TR)[0]);A.equal(b[0].color+b[1].color,'rojomarron');A(L.chic(b,TR,'cenaAmigos')[0].startsWith('rojo con marrón'));A.deepEqual(L.chic(b,TR,'funeral'),[]);}
+const V=[it('vestido','blanco',{formal:4.7}),it('vestido','azul',{formal:4}),it('tacones','negro')];for(const o of ['boda','bodaDia','bodaNoche'])A(L.looks(V,o,'calor',{},12,TR)[0].ids.includes(V[1].id),o);
+for(const o of Object.keys(L.OCC)){const r=L.looks(W,o,'frio',{},12,TR);console.log(o.padEnd(14),nm(r[0]),'|',L.chic(r[0].ids.map(i=>W.find(y=>y.id==i)),TR,o).join(' y '));A(r.length)}
+for(const o in L.OCC)for(const q of [...L.OCC[o].si||[],...L.OCC[o].no||[]])for(const k in q)if(k!='v')for(const x of q[k])A({cat:L.CATS,sub:L.SUBS,color:L.COLORS,mat:L.MATS,pat:L.PATS}[k][x],o+k+x);
+for(const o of ['gala','boda','bodaNoche','nochevieja'])A(!nm(L.looks(W,o,'frio',{},12,TR)[0]).includes('jersey'),o);
+console.time('moda');for(let i=0;i<14;i++)L.looks(big,'casual','frio',{},12,TR);console.timeEnd('moda');
 console.log('ok');

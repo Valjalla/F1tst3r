@@ -77,24 +77,40 @@ const L = (() => {
     naranja: ['Naranja', '#e07b30', 25], rojo: ['Rojo', '#c4252c', 358], burdeos: ['Burdeos', '#6a1a2c', 346],
     rosa: ['Rosa', '#eba5ba', 342], morado: ['Morado', '#74489a', 272], lila: ['Lila', '#c0a5dc', 268], dorado: ['Dorado', '#c39a45', 41], plata: ['Plateado', '#bfc3c9', null], multi: ['Multicolor', '#b795b4', null]
   };
-  // Ocasiones: formalidad ideal, texto y matiz festivo
+  // Ocasiones: formalidad ideal (f), texto (why) y su código de vestimenta.
+  // si / no: filtros de prenda que suman o restan; tr: cuánto cuentan las tendencias (1 si no se dice)
+  const CLARO = ['celeste', 'rosa', 'lila', 'turquesa', 'amarillo', 'verde', 'azul', 'naranja'], NOCHE = ['negro', 'marino', 'burdeos', 'verde', 'morado', 'dorado', 'plata', 'rojo'];
+  const RICO = { mat: ['terciopelo', 'seda', 'encaje'] }, NOVIA = [{ cat: ['entero'], color: ['blanco', 'beige'], v: 6 }, { sub: ['falda', 'faldalarga'], color: ['blanco'], v: 4 }];
+  const SPORTY = { sub: ['zapatillas', 'running', 'sudadera', 'gorra', 'gorro', 'mochila', 'rinonera', 'vaquero', 'vaquera'], v: 2 }, DIBUJO = { pat: ['estampado'], v: 1 }, PUNTO = { sub: ['jersey', 'cardigan', 'camiseta', 'camisetaml', 'polo'], v: 1.5 };
   const OCC = {
-    navEmpresa: { n: 'Cena de Navidad de empresa', f: 3.8, fest: 1, why: 'arreglado y con un toque festivo, sin llegar a gala' },
-    navFamilia: { n: 'Navidad en familia', f: 3.3, fest: 1, why: 'especial pero cómodo para una sobremesa larga' },
+    navEmpresa: { n: 'Cena de Navidad de empresa', f: 3.8, fest: 1, why: 'arreglado y con un solo detalle festivo, sin llegar a gala', si: [RICO], no: [SPORTY] },
+    nochebuena: { n: 'Nochebuena', f: 3.6, fest: 1, why: 'especial y cómodo, con colores profundos o terciopelo', si: [RICO, { color: ['burdeos', 'verde', 'morado', 'rojo'] }], no: [SPORTY] },
+    navFamilia: { n: 'Navidad o Reyes en familia', f: 3.3, fest: 1, why: 'especial pero cómodo para una sobremesa larga', si: [{ mat: ['punto', 'terciopelo'] }] },
     navAmigos: { n: 'Navidad con amigos', f: 2.8, fest: 1, why: 'informal con algún guiño navideño' },
-    nochevieja: { n: 'Nochevieja', f: 4.4, fest: 1, why: 'la noche más arreglada del año' },
-    boda: { n: 'Boda o ceremonia', f: 4.7, why: 'de invitado, formal' },
-    gala: { n: 'Gala o cóctel', f: 4.6, why: 'formal de noche' },
-    cenaElegante: { n: 'Cena elegante', f: 3.9, why: 'arreglado, de restaurante' },
+    nochevieja: { n: 'Nochevieja', f: 4.4, tr: .5, fest: 1, why: 'la noche para brillar, con negro, metalizados o satén', si: [RICO, { color: ['negro', 'dorado', 'plata'] }], no: [SPORTY, PUNTO] },
+    bodaDia: { n: 'Boda de día', f: 4.4, tr: .5, why: 'de invitado, con color y sin blanco, que es de la novia', si: [{ color: CLARO }], no: [...NOVIA, SPORTY, PUNTO, DIBUJO, { cat: ['entero', 'arriba'], color: ['negro'], v: .7 }] },
+    bodaNoche: { n: 'Boda de tarde o noche', f: 4.8, tr: .5, why: 'formal, con tonos intensos o brillo y sin blanco, que es de la novia', si: [{ color: NOCHE }, RICO], no: [...NOVIA, SPORTY, PUNTO, DIBUJO, { sub: ['sombrero'], v: 3 }] },
+    boda: { n: 'Boda', f: 4.7, tr: .5, why: 'de invitado, formal y sin blanco, que es de la novia', no: [...NOVIA, SPORTY, PUNTO, DIBUJO] },
+    ceremonia: { n: 'Bautizo o comunión', f: 3.9, why: 'arreglado de día, con tonos suaves y sin excesos', si: [{ color: [...CLARO, 'beige'] }], no: [SPORTY, DIBUJO, { sub: ['fiesta', 'pajarita'], v: 1.5 }] },
+    graduacion: { n: 'Graduación', f: 4.1, tr: .5, why: 'elegante, para salir bien en las fotos', no: [SPORTY, PUNTO, DIBUJO] },
+    despedida: { n: 'Despedida de soltero o soltera', f: 2.8, why: 'cómodo y con ganas de fiesta' },
+    gala: { n: 'Gala o cóctel', f: 4.6, tr: .5, why: 'formal de noche', si: [{ color: NOCHE }, RICO], no: [SPORTY, PUNTO, DIBUJO] },
+    cenaElegante: { n: 'Cena elegante', f: 3.9, why: 'arreglado, de restaurante', si: [RICO], no: [SPORTY] },
     cita: { n: 'Cita', f: 3.3, why: 'cuidado, sin parecer disfrazado' },
     cenaAmigos: { n: 'Cena o copas con amigos', f: 2.7, why: 'informal con buena pinta' },
     comidaFamilia: { n: 'Comida familiar', f: 2.7, why: 'cómodo y cuidado' },
     fiesta: { n: 'Cumpleaños o fiesta', f: 3.1, why: 'con ganas de fiesta' },
-    espectaculo: { n: 'Teatro o concierto', f: 3, why: 'cómodo para estar sentado o de pie' },
-    entrevista: { n: 'Entrevista o presentación', f: 4.1, why: 'profesional y sobrio' },
+    discoteca: { n: 'Discoteca', f: 3, why: 'de noche y cómodo para bailar', si: [{ color: ['negro', 'plata', 'dorado', 'rojo'] }, { sub: ['top', 'cuero'] }, { mat: ['seda', 'cuero'] }], no: [{ sub: ['maletin', 'shopper'], v: 2 }] },
+    opera: { n: 'Ópera, ballet o estreno', f: 4, tr: .5, why: 'elegante de noche', si: [{ color: NOCHE }, RICO], no: [SPORTY, PUNTO, DIBUJO] },
+    espectaculo: { n: 'Teatro o espectáculo', f: 3, why: 'cuidado y cómodo para estar sentado' },
+    concierto: { n: 'Concierto o festival', f: 2.2, why: 'cómodo para estar de pie, con algo de actitud', si: [{ sub: ['cuero', 'vaquera', 'botas', 'zapatillas', 'bandolera', 'rinonera'] }], no: [{ sub: ['tacones', 'maletin', 'shopper'], v: 2 }] },
+    entrevista: { n: 'Entrevista o presentación', f: 4.1, tr: .4, why: 'profesional y sobrio', si: [{ color: ['marino', 'gris', 'blanco', 'celeste', 'negro'] }], no: [SPORTY, DIBUJO, { sub: ['fiesta', 'top', 'sandalias'], v: 2 }] },
     trabajo: { n: 'Trabajo', f: 3, why: 'de oficina, sin corbata' },
-    funeral: { n: 'Funeral', f: 4, sober: 1, why: 'sobrio y oscuro' },
-    deporte: { n: 'Deporte', f: 1, sport: 1, why: 'ropa técnica' },
+    funeral: { n: 'Funeral', f: 4, sober: 1, tr: 0, why: 'sobrio y oscuro' },
+    deporte: { n: 'Deporte', f: 1, sport: 1, tr: 0, why: 'ropa técnica' },
+    aireLibre: { n: 'Campo, montaña o barbacoa', f: 1.6, tr: .5, why: 'cómodo, para moverte y que se pueda manchar', si: [{ sub: ['zapatillas', 'botas', 'vaquero', 'mochila', 'gorra'] }], no: [{ sub: ['tacones', 'zapatos', 'clutch', 'maletin'], v: 3 }, { mat: ['seda', 'encaje', 'terciopelo'], v: 1.5 }] },
+    playa: { n: 'Playa o piscina', f: 1.4, tr: .5, why: 'fresco y ligero', si: [{ sub: ['sandalias', 'corto', 'tirantes', 'sombrero', 'shopper', 'gafas'] }, { mat: ['lino'] }], no: [{ sub: ['tacones', 'zapatos', 'botas', 'clutch', 'maletin'], v: 3 }] },
+    viaje: { n: 'Viaje', f: 2, why: 'cómodo para el trayecto y por capas', si: [{ sub: ['zapatillas', 'mochila', 'bandolera', 'cardigan', 'sudadera'] }], no: [{ sub: ['tacones', 'clutch'], v: 3 }] },
     casual: { n: 'Informal', f: 2, why: 'cómodo para el día a día' }
   };
   const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -114,22 +130,35 @@ const L = (() => {
     const emp = has(t, W.empresa), fam = has(t, W.familia), ami = has(t, W.amigos), eat = has(t, W.comer);
     const R = (occ, sure = true, alt = []) => ({ occ, sure, alt });
     if (has(t, ['funeral', 'entierro', 'tanatorio', 'velatorio'])) return R('funeral');
-    if (has(t, ['bodas?', 'bautizo', 'comunion', 'graduacion', 'wedding'])) return R('boda');
+    if (has(t, ['despedida de solter[oa]s?'])) return R('despedida');
+    if (has(t, ['bodas?', 'wedding'])) {
+      if (has(t, ['aniversario', 'bodas de (plata|oro)'])) return R('cenaElegante');
+      if (has(t, ['prueba', 'regalo', 'lista', 'invitacion(es)?', 'preparativos', 'organizar', 'pagar', 'comprar'])) return R(null, false, ['casual', 'bodaDia', 'bodaNoche']);
+      return hour === null ? R('boda', false, ['bodaDia', 'bodaNoche']) : R(hour >= 6 && hour < 17 ? 'bodaDia' : 'bodaNoche');
+    }
+    if (has(t, ['bautizos?', 'comunion(es)?', 'confirmacion de [a-z]+', 'bateig', 'comunio'])) return R('ceremonia');
+    if (has(t, ['graduacion', 'orla', 'graduation'])) return R('graduacion');
     if (has(t, ['nochevieja', 'noche vieja', 'fin de ano', 'cotillon', 'new year.?s eve', 'cap d.any'])) return R('nochevieja');
     if (has(t, ['gala', 'black tie', 'etiqueta', 'coctel', 'cocktail'])) return R('gala');
-    if (has(t, W.navidad) || (eat && (md === '12-24' || md === '12-25') && !emp)) {
+    if (has(t, W.navidad) || (eat && ['12-24', '12-25', '01-01', '01-06'].includes(md) && !emp)) {
       if (emp) return R('navEmpresa');
       if (ami) return R('navAmigos');
-      if (fam || has(t, ['nochebuena', 'noche buena', 'reyes']) || ['12-24', '12-25', '01-06'].includes(md)) return R('navFamilia');
+      if (has(t, ['nochebuena', 'noche buena']) || md === '12-24' && !(hour < 18 && hour !== null)) return R('nochebuena');
+      if (fam || has(t, ['nochebuena', 'noche buena', 'reyes']) || ['12-24', '12-25', '01-01', '01-06'].includes(md)) return R('navFamilia');
       if (eat || has(t, ['fiesta', 'party', 'celebracion'])) return R('navEmpresa', false, ['navEmpresa', 'navFamilia', 'navAmigos']);
       return R(null, false, ['navEmpresa', 'navFamilia', 'navAmigos']);
     }
     if (eat && md === '12-31') return R('nochevieja');
     if (has(t, ['gimnasio', 'gym', 'yoga', 'pilates', 'padel', 'tenis', 'futbol', 'running', 'correr', 'crossfit', 'spinning', 'entren[a-z]*', 'natacion'])) return R('deporte');
-    if (has(t, ['entrevista', 'presentacion', 'conferencia', 'ponencia', 'interview'])) return R('entrevista');
-    if (has(t, ['cumple', 'cumpleanos', 'aniversario', 'fiesta', 'party', 'birthday'])) return R('fiesta');
-    if (has(t, ['teatro', 'opera', 'concierto', 'musical', 'ballet', 'monologo'])) return R('espectaculo');
-    if (has(t, ['cita romantica', 'cita con', 'san valentin', 'date night']) && !has(t, ['medic[oa]', 'doctora?', 'dentista'])) return R('cita', false, ['cita', 'casual']);
+    if (has(t, ['entrevista', 'presentacion', 'conferencia', 'ponencia', 'interview', 'juicio', 'defensa (del?|de la)? ?(tfg|tfm|tesis)'])) return R('entrevista');
+    if (has(t, ['discoteca', 'clubbing', 'salir de fiesta'])) return R('discoteca');
+    if (has(t, ['cumple', 'cumpleanos', 'aniversario', 'fiesta', 'party', 'birthday', 'baby shower', 'halloween', 'carnaval', 'verbena', 'feria'])) return R('fiesta');
+    if (has(t, ['opera', 'ballet', 'estreno', 'premiere'])) return R('opera');
+    if (has(t, ['conciertos?', 'festival', 'concert'])) return R('concierto');
+    if (has(t, ['teatro', 'musical', 'monologo', 'circo', 'theatre'])) return R('espectaculo');
+    if (has(t, ['pedida de mano'])) return R('cenaElegante');
+    if (has(t, ['san valentin'])) return R('cita');
+    if (has(t, ['cita romantica', 'cita con', 'date night']) && !has(t, ['medic[oa]', 'doctora?', 'dentista'])) return R('cita', false, ['cita', 'casual']);
     if (eat) {
       if (emp) return R('cenaElegante');
       if (has(t, ['elegante', 'estrella michelin', 'gastronomic[oa]', 'degustacion'])) return R('cenaElegante');
@@ -137,6 +166,9 @@ const L = (() => {
       if (fam) return R('comidaFamilia');
       return R(hour !== null && hour < 18 ? 'comidaFamilia' : 'cenaAmigos', false, ['cenaAmigos', 'cenaElegante', 'comidaFamilia', 'cita']);
     }
+    if (has(t, ['playa', 'piscina', 'beach'])) return R('playa');
+    if (has(t, ['barbacoa', 'bbq', 'picnic', 'excursion', 'senderismo', 'montana', 'camping', 'casa rural', 'calcotada'])) return R('aireLibre');
+    if (has(t, ['viaje', 'vuelo', 'aeropuerto', 'ave a', 'tren a', 'flight'])) return R('viaje');
     if (has(t, ['reunion', 'meeting', 'cliente', 'comite', 'junta'])) return R('trabajo');
     return R(null, false, ['casual', 'trabajo', 'cenaAmigos', 'cenaElegante', 'fiesta']);
   }
@@ -157,7 +189,34 @@ const L = (() => {
   const NOW = { frio: 'i', templado: 'po', calor: 'v' };
   const WARM = { frio: 2.7, templado: 1.9, calor: 1 };
 
-  function fit(i, o, temp, used) {
+  // ¿Cumple la prenda un filtro como {cat: [...], color: [...]}? Tiene que cumplir todo lo que nombre
+  const KEYS = { cat: i => SUBS[i.sub][0], sub: i => i.sub, color: i => i.color, mat: i => i.mat, pat: i => i.pat };
+  const is = (i, q) => { for (const k in KEYS) if (q[k] && !q[k].includes(KEYS[k](i))) return false; return true; };
+
+  // ---------- Tendencias: public/tendencias.json, que se revisa solo cada cierto tiempo ----------
+  const TREND = { subs: SUBS, colores: COLORS, mats: MATS, pats: PATS }, OF = { cat: CATS, sub: SUBS, color: COLORS, mat: MATS, pat: PATS }, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  // Deja solo lo que la app entiende; null si no sirve
+  function trends(j) {
+    if (!j || !/^\d{4}-\d\d-\d\d$/.test(j.fecha)) return null;
+    const v = x => Math.min(1, Math.max(0, +x || 0)), txt = (x, n) => String(x ?? '').slice(0, n), arr = x => Array.isArray(x) ? x : [], T = { fecha: j.fecha, temporada: txt(j.temporada, 40), resumen: arr(j.resumen).slice(0, 5).map(x => txt(x, 200)) };
+    for (const g in TREND) T[g] = Object.fromEntries(Object.entries(j[g] || {}).filter(([k]) => own(TREND[g], k)).map(([k, x]) => [k, v(x)]));
+    const q = f => { const e = Object.entries(f || {}); return e.length && e.every(([k, l]) => own(OF, k) && Array.isArray(l) && l.length && l.every(x => own(OF[k], x))) ? Object.fromEntries(e) : null; };
+    T.combos = arr(j.combos).slice(0, 30).map(c => ({ n: txt(c?.n, 60), a: q(c?.a), b: q(c?.b), v: v(c?.v) })).filter(c => c.n && c.a && c.b);
+    T.fuentes = arr(j.fuentes).slice(0, 12).filter(f => /^https:\/\//.test(f?.u)).map(f => ({ n: txt(f.n, 40), u: txt(f.u, 400) }));
+    return T;
+  }
+  // Lo actual que es una prenda suelta, de 0 a 1,2
+  const hot = (i, T) => Math.min(1.2, (T.subs[i.sub] || 0) + (T.colores[i.color] || 0) + (T.mats[i.mat] || 0) * (['cuero', 'vaquera'].includes(i.sub) ? 0 : 1) + (i.pat === 'liso' ? 0 : T.pats[i.pat] || 0));
+  const combosIn = (set, T) => T.combos.filter(c => set.some(x => is(x, c.a) && set.some(y => y !== x && is(y, c.b)))).sort((a, b) => b.v - a.v);
+  // Por qué un conjunto va con la temporada, para contarlo en pantalla
+  function chic(set, T, occKey) {
+    if (!T || OCC[occKey]?.tr === 0) return [];
+    const c = combosIn(set, T).slice(0, 2).map(x => x.n); if (c.length) return c;
+    const e = {}; for (const i of set) for (const [g, k, n] of [['colores', i.color, () => 'el color ' + COLORS[i.color][0].toLowerCase()], ['mats', i.mat, () => MATS[i.mat].toLowerCase()], ['subs', i.sub, () => SUBS[i.sub][1].toLowerCase()], ['pats', i.pat, () => PATS[i.pat].toLowerCase()]]) { const v = T[g][k] || 0; if (v >= .4) e[n()] = v; }
+    return Object.entries(e).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
+  }
+
+  function fit(i, o, temp, used, T) {
     let s = -Math.pow(Math.abs(i.formal - o.f), 1.5) * 1.1;
     const c = cat(i), w = i.warm - WARM[temp];
     s -= Math.abs(w) * (c === 'arriba' || c === 'encima' ? 0.6 : ['extra', 'bolsos', 'joyeria'].includes(c) ? 0.1 : 0.35);
@@ -166,15 +225,21 @@ const L = (() => {
     if (temp === 'calor' && i.warm === 3) s -= 2;
     if (sport(i) !== !!o.sport) s -= o.sport ? 2 : 5;
     if (o.sober) s += ['negro', 'marino', 'gris'].includes(i.color) ? 0.8 : i.color === 'blanco' && c === 'arriba' ? 0 : -3;
+    for (const q of o.si || []) if (is(i, q)) s += .6;
+    for (const q of o.no || []) if (is(i, q)) s -= q.v;
+    if (T) s += hot(i, T) * .8 * (o.tr ?? 1);
     if (i.fav) s += 0.4;
     s -= (used[i.id] || 0) * ({ arriba: 2.4, entero: 2.4, abajo: 1, encima: 0.2, calzado: 0.25, extra: 0.3, bolsos: 0.2, joyeria: 0.3 }[c]);
     return s;
   }
   // used: {idPrenda: 0..1} según lo reciente que sea su último uso
-  function looks(items, occKey, temp, used = {}, want = 12) {
-    const o = OCC[occKey], by = {};
+  function looks(items, occKey, temp, used = {}, want = 12, T = null) {
+    const o = OCC[occKey], by = {}, tr = T ? o.tr ?? 1 : 0;
+    // Qué lado de cada combinación de moda cumple cada prenda, calculado una sola vez
+    const A = new Map(), B = new Map(); if (tr) for (const i of items) for (const [m, k] of [[A, 'a'], [B, 'b']]) m.set(i, T.combos.reduce((n, c, j) => is(i, c[k]) ? n | 1 << j : n, 0));
+    const duo = set => { let m = 0, v = 0; for (const x of set) if (A.get(x)) for (const y of set) if (x !== y) m |= A.get(x) & B.get(y); for (let j = 0; m; j++, m >>>= 1) if (m & 1) v += T.combos[j].v; return Math.min(v, 2) * tr; };
     for (const c in CATS) by[c] = [];
-    for (const i of items) if (!i.wash) by[cat(i)].push({ i, s: fit(i, o, temp, used) });
+    for (const i of items) if (!i.wash) by[cat(i)].push({ i, s: fit(i, o, temp, used, tr ? T : null) });
     for (const c in by) by[c].sort((a, b) => b.s - a.s || (a.i.id < b.i.id ? -1 : 1));
     const bases = [];
     for (const a of by.arriba.slice(0, 14)) for (const b of by.abajo.slice(0, 14)) bases.push([a, b]);
@@ -204,6 +269,7 @@ const L = (() => {
         }
         if (ex) { set.push(ex.i); s += Math.min(ex.v, 0.5); }
       }
+      if (tr) s += duo(set);
       out.push({ s, ids: set.map(x => x.id) });
     }
     out.sort((a, b) => b.s - a.s);
@@ -345,6 +411,6 @@ const L = (() => {
     }
     return out;
   }
-  return { sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
+  return { trends, chic, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
 })();
 if (typeof module !== 'undefined') module.exports = L;

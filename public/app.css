@@ -101,3 +101,4 @@ ol{padding-left:22px;margin:6px 0 14px}li{margin-bottom:7px}
 #toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-90px);background:light-dark(#4a0a28,#ffe9f2);color:var(--bg);border-radius:24px;padding:12px 20px;font-size:15px;font-weight:600;max-width:calc(100% - 36px);width:max-content;opacity:0;pointer-events:none;transition:.28s;z-index:9}
 #toast.on{opacity:1;transform:translate(-50%)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.hot{font-size:15px;margin-top:12px;color:var(--dim)}.hot b{color:var(--ink)}.tr{margin:0 0 14px;padding-left:20px}.tr li{margin:6px 0}.sec a{color:inherit}
