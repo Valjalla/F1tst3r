@@ -44,46 +44,11 @@ const L = (() => {
   // Brillos: [nombre, cuánto brilla de 0 a 1]
   const SHINE = { no: ['Sin brillos', 0], toque: ['Un toque de brillo', .5], satinado: ['Satinado', .4], glitter: ['Purpurina o hilo brillante', .9], metal: ['Metalizado', .9], pedreria: ['Pedrería o strass', .9], lentejuelas: ['Lentejuelas', 1] };
   const glow = i => SUBS[i.sub][0] === 'joyeria' || !Object.hasOwn(SHINE, i.shine || 'no') ? 0 : SHINE[i.shine || 'no'][1];
-  // Estilos: uno o varios por prenda. No es lo mismo que la formalidad (formal, de 1 a 5)
-  const STYLES = { clasico: 'Clásico', minimalista: 'Minimalista', elegante: 'Elegante', romantico: 'Romántico', boho: 'Boho', urbano: 'Urbano', deportivo: 'Deportivo', rockero: 'Rockero', preppy: 'Preppy', vintage: 'Vintage', coquette: 'Coquette', sexy: 'Sexy', y2k: 'Y2K' };
   // Corte, largo y escote: opcionales
   const FITS = { ajustado: 'Ajustado', recto: 'Recto', ancho: 'Oversize o ancho', vuelo: 'Con vuelo o campana' };
   const LONG = { corto: 'Corto o mini', rodilla: 'Por la rodilla', midi: 'Midi o tobillero', largo: 'Largo' };
   const LENS = { arriba: { corto: 'Corto o crop', medio: 'A la cadera', largo: 'Largo' }, abajo: LONG, entero: LONG, encima: { corto: 'Corto', medio: 'A la cadera', rodilla: 'Por la rodilla', largo: 'Largo' } };
   const NECKS = { redondo: 'Redondo', pico: 'De pico', cuadrado: 'Cuadrado', barco: 'Barco', corazon: 'Corazón', camisero: 'Cuello camisero', alto: 'Cuello alto', halter: 'Halter', hombros: 'Hombros al aire', palabra: 'Palabra de honor', pronunciado: 'Escote pronunciado', espalda: 'Espalda al aire' };
-  // Pistas de estilo de cada subtipo, material, estampado, brillo, corte y escote
-  const HINT = {
-    sub: { camiseta: 'urbano 1 minimalista .8', camisetaml: 'minimalista 1 urbano .5', tirantes: 'urbano .8 minimalista .8', top: 'sexy 1 y2k .6', polo: 'preppy 2 clasico 1', camisa: 'clasico 2', camisamc: 'clasico .9 vintage .7', blusa: 'romantico 1.2 clasico 1', jersey: 'clasico 1.2 preppy .8', sudadera: 'urbano 2 deportivo .6', tecnica: 'deportivo 3',
-      vaquero: 'urbano 1 clasico .9', chino: 'preppy 1.6 clasico 1.2', vestir: 'clasico 2 elegante 1.2', malla: 'deportivo 2.2 urbano 1.6', leggings: 'deportivo 2', corto: 'urbano 1', cortodep: 'deportivo 3', falda: 'coquette .9 y2k .6', faldalarga: 'romantico 1 boho .9', vestido: 'romantico 1.1', fiesta: 'elegante 2.5 sexy 1', mono: 'elegante .9 minimalista .9', traje: 'elegante 2 clasico 2',
-      americana: 'clasico 2 elegante 1.2', abrigo: 'clasico 2 elegante 1', gabardina: 'clasico 2.4', cuero: 'rockero 3', vaquera: 'urbano 1.2 vintage 1', cazadora: 'urbano 1.6', cardigan: 'preppy 1 vintage .8', plumas: 'urbano 1.4 deportivo .8', chaleco: 'preppy 1',
-      zapatillas: 'urbano 1.6 minimalista .6', running: 'deportivo 3', zapatos: 'clasico 2 elegante 1.2', mocasines: 'preppy 2 clasico 1.5', botas: 'rockero 1.2 clasico .8', tacones: 'elegante 2 sexy 1', sandalias: 'boho 1.2',
-      bolso: 'clasico 1.5 elegante .8', bandolera: 'clasico .9 urbano .8', shopper: 'minimalista 1.2', mochila: 'urbano 1.6 deportivo .8', clutch: 'elegante 2.5', rinonera: 'urbano 2 deportivo .8', maletin: 'clasico 2',
-      collar: 'elegante 1 clasico .8', pendientes: 'elegante 1 clasico .8', pulsera: 'clasico .8 boho .7', anillo: 'clasico .9', reloj: 'clasico 1.4', broche: 'vintage 1.4', joya: 'elegante 1',
-      cinturon: 'clasico 1', bufanda: 'clasico 1', panuelo: 'clasico 1 vintage .8', gorro: 'urbano 1.3', gorra: 'urbano 2 deportivo 1', sombrero: 'boho 1.5', guantes: 'clasico 1', gafas: 'clasico .8 urbano .8', corbata: 'clasico 2 elegante 1.5', pajarita: 'elegante 2.5', medias: 'clasico 1', pelo: 'coquette 1.8 romantico .8', paraguas: 'clasico .8' },
-    mat: { encaje: 'romantico 1.2 sexy 1 coquette .7', seda: 'elegante 1.1 sexy .5', terciopelo: 'elegante 1 vintage .7', ante: 'boho 1', pana: 'vintage 1.2', lino: 'minimalista .7 boho .6', gasa: 'romantico 1', paja: 'boho 1', perlas: 'clasico .8 coquette .6', plata: 'minimalista .5' },
-    pat: { flores: 'romantico 1.3 boho .5', lunares: 'vintage 1.1 coquette .6', cuadros: 'preppy .9', rayas: 'preppy .5 clasico .4', gallo: 'clasico 1.3', rombos: 'preppy 1.4', espiga: 'clasico 1.2', animal: 'sexy 1.2 rockero .7', camuflaje: 'urbano 1.6', tropical: 'vintage .7 boho .5', cachemira: 'boho 1.6 vintage .8', etnico: 'boho 2.4', tiedye: 'boho 1.4 y2k .6', estampado: 'urbano 1', logo: 'urbano 1 y2k .9', corazones: 'coquette 1.8', estrellas: 'y2k 1.2', bordado: 'boho 1.2', geometrico: 'vintage .9', liso: 'minimalista .3' },
-    shine: { satinado: 'elegante .6', glitter: 'elegante .6 y2k .8', metal: 'y2k 1.4', pedreria: 'elegante .8 coquette .5', lentejuelas: 'elegante .8 sexy .6' },
-    fit: { ajustado: 'sexy .7', ancho: 'urbano .8', vuelo: 'romantico .5' }, neck: { alto: 'clasico .5 minimalista .5', corazon: 'coquette .7 sexy .5', halter: 'sexy .9', hombros: 'romantico .6 sexy .5', palabra: 'sexy .7 elegante .5', pronunciado: 'sexy 1.4', espalda: 'sexy 1.2' }
-  };
-  for (const g in HINT) for (const k in HINT[g]) { const w = HINT[g][k].split(' '); HINT[g][k] = w.flatMap((x, i) => i % 2 ? [] : [[x, +w[i + 1]]]); }
-  // Cuánto ve el modelo cada estilo de media en miles de fotos: hace falta para no proponer siempre los mismos
-  const USUAL = { clasico: .046, minimalista: .037, romantico: .025, boho: .022, urbano: .067, deportivo: .143, rockero: .065, preppy: .079, vintage: .161, coquette: .041, sexy: .022, elegante: .015, y2k: .279 };
-  // Propone uno o dos estilos. seen: lo que ha visto el modelo en la foto, si se tiene
-  function guess(i, seen) {
-    const s = {}, add = (k, v) => { s[k] = (s[k] || 0) + v; }, c = SUBS[i.sub][0];
-    if (SUBS[i.sub][4] && i.sub !== 'malla') return ['deportivo'];
-    for (const g in HINT) for (const [k, v] of HINT[g][i[g]] || []) add(k, v);
-    if (i.mat === 'cuero' && ['arriba', 'abajo', 'entero', 'encima'].includes(c)) add('rockero', 1.2);
-    if (i.formal === SPORTY_F) add('deportivo', 2);
-    if (i.color === 'rosa') { add('coquette', .5); add('romantico', .3); }
-    if ((i.pat || 'liso') === 'liso' && ['blanco', 'beige', 'gris', 'negro'].includes(i.color)) add('minimalista', .5);
-    if (i.len === 'corto' && c === 'arriba') { add('y2k', 1); add('sexy', .4); }
-    for (const k in seen || {}) if (seen[k] > .25 && seen[k] > USUAL[k] * 4) add(k, 1.5 * seen[k]);
-    const l = Object.entries(s).sort((a, b) => b[1] - a[1]); if (!l.length) return ['clasico'];
-    return l.filter(([, v], n) => !n || v >= 1.2 && v >= l[0][1] * .65).slice(0, 2).map(x => x[0]);
-  }
-  // Los estilos que ha marcado la persona o, si no ha marcado, los que se deducen de la ficha
-  const styles = i => Array.isArray(i.styles) && i.styles.length ? i.styles : guess(i);
   const SEAS = { p: 'Primavera', v: 'Verano', o: 'Otoño', i: 'Invierno' };
   // Tallas habituales de cada tipo; también se puede escribir otra
   const ABC = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'], nums = (a, b, s) => Array.from({ length: (b - a) / s + 1 }, (_, i) => String(a + i * s));
@@ -118,7 +83,7 @@ const L = (() => {
     const BASE = ['liso', 'rayas', 'cuadros', 'flores', 'lunares', 'estampado'], sum = tot(pt); let [pat, pp] = top(pt); const extra = !BASE.includes(pat);
     if (extra && pp / sum < .9) [pat, pp] = top(Object.fromEntries(Object.entries(pt).filter(([k]) => BASE.includes(k))));
     for (const k in r.subs) c[SUBS[k][0]] = (c[SUBS[k][0]] || 0) + r.subs[k];
-    return { sub, mat, pat, ...defaults(sub, mat), conf: { cat: c[SUBS[sub][0]] / tot(r.subs), sub: ps / tot(r.subs), mat: pm / tot(m), pat: extra ? Math.min(.45, pp / sum) : pp / sum }, ...neckOf(SUBS[sub][0], r.necks), vibe: r.stys };
+    return { sub, mat, pat, ...defaults(sub, mat), conf: { cat: c[SUBS[sub][0]] / tot(r.subs), sub: ps / tot(r.subs), mat: pm / tot(m), pat: extra ? Math.min(.45, pp / sum) : pp / sum }, ...neckOf(SUBS[sub][0], r.necks) };
   }
   // Colores: [nombre, hex, tono o null si es neutro]
   const COLORS = {
@@ -164,8 +129,8 @@ const L = (() => {
     if (l.length) o.color = l[0]; if (l.length > 1) o.cols = l;
     const n = Object.fromEntries(Object.entries(t || {}).filter(([k, x]) => cols(o).includes(k) && Object.hasOwn(TONE, x) && TONE[x].c === k)); if (Object.keys(n).length) o.tones = n;
     if ('set' in o && !/^s\w{1,24}$/.test(o.set)) delete o.set;
-    // Estilo, corte, largo y escote: solo valores conocidos y que tengan sentido en ese tipo
-    if ('styles' in o) { const l = [...new Set(Array.isArray(o.styles) ? o.styles : [])].filter(k => Object.hasOwn(STYLES, k)).slice(0, 4); if (l.length) o.styles = l; else delete o.styles; }
+    // Corte, largo y escote: solo valores conocidos y que tengan sentido en ese tipo
+    delete o.styles; // campo de versiones anteriores
     const p = parts(Object.hasOwn(SUBS, o.sub || '') ? SUBS[o.sub][0] : ''); for (const k of ['fit', 'len', 'neck']) if (k in o && !(p[k] && Object.hasOwn(p[k], o[k] || ''))) delete o[k];
     return o;
   }
@@ -357,10 +322,10 @@ const L = (() => {
   const hues = set => { const m = set.filter(i => MAIN.includes(cat(i))), out = new Set(); for (let a = 0; a < m.length; a++) for (let b = a + 1; b < m.length; b++) out.add(two(m[a].color, m[b].color)); return [...out]; };
   // que: 'si' me gusta, 'puesto', 'no', 'color', 'prenda' (con id), 'mucho' muy arreglado, 'poco' muy informal
   function taste(old, set, occKey, que, id) {
-    const t = { i: { ...old?.i }, c: { ...old?.c }, p: { ...old?.p }, f: { ...old?.f }, s: { ...old?.s }, n: (old?.n || 0) + 1 }, add = (o, k, v, m) => { o[k] = Math.round(lim((o[k] || 0) + v, m) * 100) / 100; };
+    const t = { i: { ...old?.i }, c: { ...old?.c }, p: { ...old?.p }, f: { ...old?.f }, n: (old?.n || 0) + 1 }, add = (o, k, v, m) => { o[k] = Math.round(lim((o[k] || 0) + v, m) * 100) / 100; };
     const k = baseKey(set);
-    if (que === 'si' || que === 'puesto') { const w = que === 'si' ? 1 : .4; add(t.p, k, w, 2); for (const h of hues(set)) add(t.c, h, .4 * w, 1.6); for (const i of set) add(t.i, i.id, .15 * w, 1); for (const k of new Set(base(set).flatMap(styles))) add(t.s, k, .1 * w, 1); }
-    if (que === 'no') { for (const x of new Set(base(set).flatMap(styles))) add(t.s, x, -.05, 1); add(t.p, k, -4, 6); for (const h of hues(set)) add(t.c, h, -.2, 2); }
+    if (que === 'si' || que === 'puesto') { const w = que === 'si' ? 1 : .4; add(t.p, k, w, 2); for (const h of hues(set)) add(t.c, h, .4 * w, 1.6); for (const i of set) add(t.i, i.id, .15 * w, 1); }
+    if (que === 'no') { add(t.p, k, -4, 6); for (const h of hues(set)) add(t.c, h, -.2, 2); }
     if (que === 'color') { add(t.p, k, -3, 6); for (const h of hues(base(set).length > 1 ? base(set) : set)) add(t.c, h, -1, 2); }
     if (que === 'prenda' && id) add(t.i, id, -1.5, 4);
     if (que === 'mucho' || que === 'poco') { add(t.f, occKey, que === 'mucho' ? -.3 : .3, 1); add(t.p, k, -1, 6); }
@@ -370,26 +335,16 @@ const L = (() => {
   // Escotes y largos poco apropiados para según qué plan
   const BARE = ['halter', 'palabra', 'pronunciado', 'espalda', 'hombros'], COVER = { entrevista: 1.8, funeral: 1.8, trabajo: 1.1, ceremonia: .5 };
   const bare = (i, occ) => (COVER[occ] || 0) * ((BARE.includes(i.neck) ? 1 : 0) + (i.len === 'corto' ? (cat(i) === 'encima' ? 0 : .8) : 0));
-  // Puntos por estilo: el que se pide manda; los favoritos y lo aprendido solo inclinan la balanza
-  const LOUD = { arriba: 2.4, abajo: 2.1, entero: 2.4, encima: 1.8, calzado: 2, bolsos: 1.2, joyeria: .9, extra: .9 };
-  function vibe(i, o, X) {
-    const l = X.st?.get(i) || styles(i), k = o.sober || o.sport ? .2 : 1; let s = 0;
-    if (X.style && l.includes(X.style)) s += LOUD[cat(i)] * (i.styles?.length ? 1.1 : 1);
-    if (!X.style && X.favs?.length && l.some(x => X.favs.includes(x))) s += .6;
-    if (!X.style && X.taste?.s) s += Math.max(...l.map(x => X.taste.s[x] || 0)) * .5;
-    return s * k;
-  }
   function fit(i, o, temp, used, T, X = {}) {
     let s = -Math.pow(Math.abs(i.formal - o.f), 1.5) * 1.1;
-    if (X.style && o.f < 3.8 && !o.sober && !o.sport && (X.st?.get(i) || styles(i)).includes(X.style)) s *= .4; // en planes sin protocolo, el estilo pedido pesa más que lo arreglado que sea
     const c = cat(i), w = i.warm - WARM[temp];
     s -= Math.abs(w) * (c === 'arriba' || c === 'encima' ? 0.6 : ['extra', 'bolsos', 'joyeria'].includes(c) ? 0.1 : 0.35);
     if (i.sea && ![...NOW[temp]].some(x => i.sea.includes(x))) s -= c === 'calzado' || c === 'encima' ? 3 : 2;
     if (temp === 'frio' && ['sandalias', 'corto', 'cortodep'].includes(i.sub)) s -= 3;
     if (temp === 'calor' && i.warm === 3) s -= 2;
-    if (sport(i) !== !!o.sport && !(o.sport && i.formal === SPORTY_F)) s -= o.sport ? 2 : X.style === 'deportivo' && o.f <= 2.9 && !o.sober ? .8 : 5;
+    if (sport(i) !== !!o.sport && !(o.sport && i.formal === SPORTY_F)) s -= o.sport ? 2 : 5;
     if (i.formal === PARTY) s += o.party;
-    s += vibe(i, o, X) - bare(i, o.key);
+    s -= bare(i, o.key);
     if (o.sober) s += cols(i).every(k => ['negro', 'marino', 'gris'].includes(k)) ? 0.8 : i.color === 'blanco' && c === 'arriba' ? 0 : -3;
     for (const q of o.si || []) if (is(i, q, true)) s += .6;
     for (const q of o.no || []) if (is(i, q)) s -= q.v;
@@ -425,12 +380,11 @@ const L = (() => {
   // X.must: prenda que tiene que salir sí o sí
   // X: {rain: llueve, taste: gustos, seen: conjuntos ya llevados con la misma gente}
   function looks(items, occKey, temp, used = {}, want = 12, T = null, X = {}) {
-    X = { ...X };
-    const shift = X.taste?.f?.[occKey] || 0, o = shift ? { ...OCC[occKey], f: OCC[occKey].f + shift } : OCC[occKey], own2 = X.taste || X.seen, st = new Map(items.map(i => [i, styles(i)])), by = {}, tr = (T ? o.tr ?? 1 : 0) * (X.style ? .35 : 1); // si se pide un estilo, manda más que la moda
+    const shift = X.taste?.f?.[occKey] || 0, o = shift ? { ...OCC[occKey], f: OCC[occKey].f + shift } : OCC[occKey], own2 = X.taste || X.seen, by = {}, tr = (T ? o.tr ?? 1 : 0);
     // Qué lado de cada combinación de moda cumple cada prenda, calculado una sola vez
     const A = new Map(), B = new Map(); if (tr) for (const i of items) for (const [m, k] of [[A, 'a'], [B, 'b']]) m.set(i, T.combos.reduce((n, c, j) => is(i, c[k], true) ? n | 1 << j : n, 0));
     const duo = set => { let m = 0, v = 0; for (const x of set) if (A.get(x)) for (const y of set) if (x !== y) m |= A.get(x) & B.get(y); for (let j = 0; m; j++, m >>>= 1) if (m & 1) v += T.combos[j].v; return Math.min(v, 2) * tr; };
-    X.st = st; for (const c in CATS) by[c] = [];
+    for (const c in CATS) by[c] = [];
     const must = X.must, mc = must && cat(must);
     for (const i of items) if (must && cat(i) === mc ? i.id === must.id : !i.wash) by[cat(i)].push({ i, s: fit(i, o, temp, used, tr ? T : null, X) });
     for (const c in by) by[c].sort((a, b) => b.s - a.s || (a.i.id < b.i.id ? -1 : 1));
@@ -468,7 +422,7 @@ const L = (() => {
         if (ex) { set.push(ex.i); s += Math.min(ex.v, 0.5); }
       }
       if (tr) s += duo(set);
-      s += shape(set, X.style) + accord(set, st);
+      s += shape(set);
       if (own2) { const k = baseKey(set); if (X.taste) { s += X.taste.p?.[k] || 0; for (const h of hues(set)) s += X.taste.c?.[h] || 0; } if (X.seen?.has(k)) s -= 4; }
       const q = kitsIn(set, K); s += q.full.length * 1.5 - q.split.length * 1.5;
       out.push({ s, ids: set.map(x => x.id), ...q });
@@ -502,22 +456,13 @@ const L = (() => {
   }
   // Equilibrio de volúmenes: algo ancho pide algo ajustado al lado
   const volume = i => i.fit || (i.sub === 'leggings' ? 'ajustado' : ''), WIDE = ['ancho', 'vuelo'];
-  function shape(set, style) {
+  function shape(set) {
     const g = c => set.find(i => cat(i) === c), a = g('arriba'), b = g('abajo'), e = g('encima'), x = a && volume(a), y = b && volume(b); let s = 0;
-    if (x && y) { if (x === 'ajustado' && WIDE.includes(y) || y === 'ajustado' && WIDE.includes(x)) s += .8; else if (WIDE.includes(x) && WIDE.includes(y)) s -= style === 'urbano' ? .1 : 1.1; else if (x === 'ajustado' && y === 'ajustado') s -= .2; }
+    if (x && y) { if (x === 'ajustado' && WIDE.includes(y) || y === 'ajustado' && WIDE.includes(x)) s += .8; else if (WIDE.includes(x) && WIDE.includes(y)) s -= 1.1; else if (x === 'ajustado' && y === 'ajustado') s -= .2; }
     if (a?.len === 'corto' && WIDE.includes(y)) s += .3; if (a?.len === 'largo' && ['rodilla', 'midi'].includes(b?.len)) s -= .5;
     if (e && volume(e) === 'ajustado' && (x === 'ancho' || g('entero') && volume(g('entero')) === 'ancho')) s -= .9; // una chaqueta ceñida no cabe sobre algo oversize
     return s;
   }
-  // Que las prendas hablen el mismo idioma: suma compartir estilo y resta mezclar deporte con lo delicado
-  const FAR = { deportivo: ['elegante', 'romantico', 'coquette', 'sexy'], urbano: ['elegante'] };
-  function accord(set, st) {
-    const m = set.filter(i => MAIN.includes(cat(i)) || cat(i) === 'calzado').map(i => st.get(i)); let s = 0;
-    for (let a = 0; a < m.length; a++) for (let b = a + 1; b < m.length; b++) { if (m[a].some(k => m[b].includes(k))) s += .15; else if (m[a].every(k => m[b].every(q => FAR[k]?.includes(q) || FAR[q]?.includes(k)))) s -= .3; }
-    return s;
-  }
-  // Cuántas prendas del conjunto son del estilo pedido, sin contar complementos
-  const styled = (set, k) => { const m = set.filter(i => MAIN.includes(cat(i)) || cat(i) === 'calzado'); return { n: m.filter(i => styles(i).includes(k)).length, of: m.length }; };
   function pairs(set, o) {
     let s = 0, pat = 0; const hues = new Set(), twin = (i, n) => i.set && set.findIndex(x => x.set === i.set) < n; // la segunda pieza de un conjunto no cuenta como otro estampado
     for (let a = 0; a < set.length; a++) {
@@ -677,6 +622,6 @@ const L = (() => {
     }
     return out;
   }
-  return { sport, level, PARTY, mates, kits, kitsIn, STYLES, FITS, LENS, NECKS, parts, guess, styles, styled, SHINE, glow, holidays, TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
+  return { sport, level, PARTY, mates, kits, kitsIn, FITS, LENS, NECKS, parts, SHINE, glow, holidays, TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
 })();
 if (typeof module !== 'undefined') module.exports = L;
