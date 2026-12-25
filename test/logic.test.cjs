@@ -28,7 +28,7 @@ A.deepEqual(['42','L','XS','38','Única'].sort(L.bySize).slice(0,4),['XS','L','3
 const inf=L.infer({subs:{camisa:.7,blusa:.3},mats:{poliester:.6,algodon:.3,cuero:.1},pats:{liso:.4,rayas:.6}});
 A.equal(inf.sub,'camisa');A.equal(inf.mat,'algodon');A.equal(inf.pat,'liso');A.equal(inf.sea,'pvoi');A.equal(L.defaults('camisa','lino').sea,'pv');
 for(const k in L.SUBS){A(L.CATS[L.SUBS[k][0]]);for(const m of L.SUBS[k][6].split(' '))A(L.MATS[m],m);for(const s of L.SUBS[k][5])A(L.SEAS[s])}
-const H=require('../public/ia/modelo.json').groups;for(const g in H)for(const k of H[g][0])A((g=='MAT'?L.MATS:g=='PAT'?L.PATS:L.SUBS)[k],g+k);
+const H=require('../public/ia/modelo.json').groups;for(const g in H)for(const k of H[g][0])A((g=='MAT'?L.MATS:g=='PAT'?L.PATS:g=='STY'?L.STYLES:g=='NECK'?L.NECKS:L.SUBS)[k],g+k);
 // Tendencias: el archivo publicado debe entenderse entero, sin claves desconocidas
 const raw=require('../public/tendencias.json'),TR=L.trends(raw);A.deepEqual(JSON.parse(JSON.stringify(TR)),raw,'tendencias.json tiene algo que la app no entiende');A(TR.combos.length>=5&&TR.fuentes.length>=3&&TR.resumen.length>=2);
 A(raw.fecha<=new Date(Date.now()+864e5).toISOString().slice(0,10));A.equal(L.trends({}),null);A.deepEqual(L.trends({fecha:'2026-01-01',subs:{raro:1,constructor:1}}).subs,{});
@@ -66,5 +66,16 @@ const P={subs:{camiseta:1},mats:{algodon:1}},pi=p=>L.infer({...P,pats:p});A.equa
 const N=[it('jersey','rojo',{pat:'navideno'}),it('jersey','gris'),it('vaquero','denim'),it('botas','negro')],pk=(o,X)=>L.looks(N,o,'frio',{},12,TR,X)[0].ids;A(pk('navAmigos',{xmas:true}).includes(N[0].id));A(pk('casual',{}).includes(N[1].id));
 const B=[it('vestido','negro',{formal:4,shine:'lentejuelas'}),it('vestido','negro',{formal:4}),it('tacones','negro')],bk=o=>L.looks(B,o,'calor')[0].ids;A(bk('nochevieja').includes(B[0].id));for(const o of ['trabajo','funeral','ceremonia'])A(bk(o).includes(B[1].id),o);for(const o in L.OCC)A(Number.isFinite(L.OCC[o].bri),o);}
 console.time('moda');for(let i=0;i<14;i++)L.looks(big,'casual','frio',{},12,TR);console.timeEnd('moda');
+// Estilo, corte y escote
+{for(const k in L.SUBS){const g=L.guess({sub:k,mat:L.SUBS[k][6].split(' ')[0],pat:'liso',color:'azul'});A(g.length>=1&&g.length<=2&&g.every(x=>L.STYLES[x]),k)}
+A.deepEqual(L.styles(it('cuero','negro')),['rockero']);A.deepEqual(L.styles(it('camiseta','rojo',{styles:['boho']})),['boho']);A(L.guess({sub:'camiseta',mat:'algodon',pat:'estampado',color:'negro'},{rockero:.9}).includes('rockero'));
+A.deepEqual(L.cleanColors({sub:'falda',color:'rojo',styles:['boho','raro','boho'],fit:'vuelo',len:'medio',neck:'pico'}),{sub:'falda',color:'rojo',styles:['boho'],fit:'vuelo'});A.deepEqual(L.cleanColors({sub:'top',color:'rojo',styles:[],neck:'halter',len:'corto'}),{sub:'top',color:'rojo',neck:'halter',len:'corto'});
+const S=[it('camiseta','negro',{styles:['rockero']}),it('camiseta','negro',{styles:['minimalista']}),it('vaquero','negro',{styles:['rockero']}),it('vaquero','denim',{styles:['minimalista']}),it('botas','negro',{styles:['rockero']}),it('zapatillas','blanco',{styles:['minimalista']})],one=(o,X)=>L.looks(S,o,'templado',{},12,null,X)[0].ids.map(i=>S.find(y=>y.id==i));
+for(const k of ['rockero','minimalista'])A.deepEqual(L.styled(one('casual',{style:k}),k),{n:3,of:3},k);
+for(const st in L.STYLES)for(const o in L.OCC){const r=L.looks(W,o,'frio',{},12,TR,{style:st});A(r.length);A(r.every(l=>Number.isFinite(l.s)))}
+A(!nm(L.looks(W,'gala','frio',{},12,TR,{style:'deportivo'})[0]).match(/tecnica|malla|running|sudadera/));
+const F=[it('jersey','gris',{fit:'ancho'}),it('jersey','gris',{fit:'ajustado'}),it('vaquero','negro',{fit:'ancho'}),it('botas','negro')];A(L.looks(F,'casual','frio')[0].ids.includes(F[1].id));
+const E=[it('blusa','blanco',{neck:'pronunciado'}),it('blusa','blanco',{neck:'camisero'}),it('vestir','negro'),it('zapatos','negro')];A(L.looks(E,'entrevista','templado')[0].ids.includes(E[1].id));
+let t=null;for(let j=0;j<3;j++)t=L.taste(t,[S[0],S[2]],'casual','si');A(t.s.rockero>.2);}
 const Q=require('../public/portada.js');A.equal(Q.length,50);A.equal(new Set(Q.map(q=>q[0])).size,50);for(const q of Q){A.equal(q.length,3);A(q.every(x=>x.trim()&&x.length<=100),q[0]);}
 console.log('ok');

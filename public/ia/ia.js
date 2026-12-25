@@ -39,7 +39,7 @@ async function run(px) {
   const ex = mul(G.EX[1], x, 100), all = soft([...ex, ...C.flatMap(c => mul(G[c][1], x, 100))]), pe = all.slice(0, ex.length), isEx = pe.reduce((a, v) => a + v, 0);
   const subs = {}; if (isEx > .5) G.EX[0].forEach((k, i) => subs[k] = pe[i]);
   else { const pc = soft(mul(W, x, 1).map((v, i) => v + b[i])); C.forEach((c, i) => { const s = P(c); for (const k in s) subs[k] = (subs[k] || 0) + pc[i] * s[k]; }); }
-  return { subs, mats: P('MAT'), pats: P('PAT') };
+  return { subs, mats: P('MAT'), pats: P('PAT'), stys: G.STY ? P('STY') : null, necks: G.NECK ? P('NECK') : null };
 }
 // Separa la prenda del fondo: de 320×320 px a una máscara de 0 a 255
 async function mask(px) {

@@ -128,3 +128,4 @@ dialog .two,dialog select+fieldset,dialog select+label.l,dialog input+label.l,di
 @keyframes sp-fly{0%{opacity:0;transform:translate(0,-18px) scale(.4)}18%{opacity:1}100%{opacity:1;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(var(--s))}}
 @keyframes sp-fin{to{visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#splash{animation:sp-fin 0s 9s forwards!important}.door{transform:scaleX(.16)}.fly{opacity:1;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(var(--s))}}
+.mood{padding-top:20px}.mood .chips{padding-top:10px}.mood+.look{padding-top:20px}.fld b small{font-weight:400}
