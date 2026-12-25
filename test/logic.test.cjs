@@ -50,5 +50,14 @@ const alt=st(G('trabajo')[2]);t=null;for(let j=0;j<4;j++)t=L.taste(t,alt,'trabaj
 A.equal(L.taste(null,g0,'trabajo','mucho').f.trabajo,-.3);}
 A.deepEqual(L.people('Cena con Luis y Ana','cenaAmigos'),['Luis','Ana']);A.deepEqual(L.people('Cena de Navidad empresa','navEmpresa'),['trabajo']);A.deepEqual(L.people('Comida con los suegros','comidaFamilia'),['familia']);
 {const ds=['viaje','casual','cenaElegante','casual','viaje'].map((occ,j)=>({date:'2027-01-0'+(j+1),occ,temp:'frio',rain:j==1})),m=L.pack(W,ds,TR);console.log('maleta',m.list.map(i=>W.find(y=>y.id==i)).map(x=>x.sub+'-'+x.color).join(', '),'|',m.basics.join(', '));A.equal(m.days.length,5);A(m.days.every(d=>d.ids.length>=3));A(m.list.length<=11);A(m.basics.includes('Paraguas'));A(m.list.filter(i=>W.find(y=>y.id==i).sub.startsWith('zapat')).length<=2);A.deepEqual(L.pack([],ds,TR).list,[]);}
+// Varios colores, tonos y «Combínamelo»
+for(const c in L.COLORS)if(c!='multi')A(L.TONES[c].length>=3,c);
+A.deepEqual(L.cleanColors({color:'gris',cols:['rosa','negro','rosa','multi','raro'],tones:{rosa:'chicle',negro:'chicle',azul:'cobalto'}}),{color:'rosa',cols:['rosa','negro'],tones:{rosa:'chicle'}});
+A.deepEqual(L.cleanColors({color:'multi'}),{color:'multi'});A.deepEqual(L.cleanColors({color:'multi',cols:['rojo']}),{color:'rojo'});
+{const P=[it('falda','rosa',{cols:['rosa','verde']}),it('jersey','naranja'),it('jersey','verde'),it('botas','negro')];A(L.looks(P,'casual','frio')[0].ids.includes(P[2].id));
+const N=[it('vestido','azul',{formal:4,cols:['azul','blanco']}),it('vestido','blanco',{formal:4,cols:['blanco','azul']}),it('tacones','negro')];A(L.looks(N,'boda','calor')[0].ids.includes(N[0].id));}
+{const all=[...RW,it('sandalias','marron'),it('pulsera','dorado'),it('bolso','negro'),it('corbata','azul'),it('bufanda','gris',{wash:true})];
+for(const m of all)for(const o of ['casual','gala','deporte'])for(const t of ['frio','calor']){const r=L.looks(all,o,t,{},12,TR,{must:m});A(r.length&&r.every(l=>l.ids.includes(m.id)&&new Set(l.ids).size==l.ids.length),m.sub+o+t);for(const l of r){const n={};for(const i of l.ids){const c=L.cat(all.find(y=>y.id==i));A(!n[c],'repite '+c);n[c]=1}}}
+A.deepEqual(L.looks([all[0]],'casual','frio',{},12,TR,{must:all[0]}),[]);}
 console.time('moda');for(let i=0;i<14;i++)L.looks(big,'casual','frio',{},12,TR);console.timeEnd('moda');
 console.log('ok');

@@ -1,7 +1,7 @@
 {
 const $ = s => document.querySelector(s), main = $('#main'), sheet = $('#sheet');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const { SUBS, CATS, COLORS, OCC, MATS, PATS, SEAS } = L, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const { SUBS, CATS, COLORS, OCC, MATS, PATS, SEAS, TONES, TONE } = L, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const framed = window.top !== window;
 // Se deduce de la dirección usuario.github.io/repositorio, para no escribirla en el código
 const REPO = 'https://github.com' + (location.hostname.endsWith('.github.io') ? '/' + location.hostname.split('.')[0] + '/' + location.pathname.split('/')[1] : '');
@@ -18,7 +18,11 @@ const save = (...ks) => Promise.all(ks.map(k => tx('kv', 'readwrite', s => s.put
 
 const pic = i => `<img class="pic${i.cut ? ' cut' : ''}" src="${esc(i.cut || i.img)}" alt="" loading="lazy" decoding="async">`;
 const label = i => i.name || SUBS[i.sub][1];
-const desc = i => [COLORS[i.color][0], MATS[i.mat], i.size && 'talla ' + i.size].filter(Boolean).join(', ');
+const hexOf = i => TONE[i.tones?.[i.color]]?.h || COLORS[i.color]?.[1] || '#999';
+const cname = (i, k) => TONE[i.tones?.[k]]?.n || COLORS[k][0];
+const ctext = i => L.cols(i).map((k, n) => n ? cname(i, k).toLowerCase() : cname(i, k)).join(', ').replace(/, ([^,]+)$/, ' y $1');
+const desc = i => [ctext(i), MATS[i.mat], i.size && 'talla ' + i.size].filter(Boolean).join(', ');
+const dots = i => L.cols(i).map(k => i.tones?.[k] ? `<i style="background:${TONE[i.tones[k]].h}"></i>` : dot(k)).join('');
 const dot = k => `<i style="background:${k === 'multi' ? 'conic-gradient(#c4252c,#ecc53a,#2e7a4d,#2f6fd0,#74489a,#c4252c)' : COLORS[k][1]}"></i>`;
 
 // ---------- Fotos ----------
@@ -84,11 +88,11 @@ function tone(im, out, box) {
     v[n] = (v[n] || 0) + 1;
   }
   const all = Object.values(v).reduce((a, b) => a + b, 0) || 1; for (const k in v) v[k] /= all;
-  return { main: Object.entries(v).sort((a, b) => b[1] - a[1])[0]?.[0] || 'gris', many: L.multi(v) };
+  return { main: Object.entries(v).sort((a, b) => b[1] - a[1])[0]?.[0] || 'gris', many: L.multi(v), cols: Object.entries(v).filter(x => x[1] >= .12).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]) };
 }
 
 // ---------- Planes ----------
-let view = 'hoy', sel = today(), picks = null, q = '', F = { cat: [], sub: [], color: [], size: [], mat: [], sea: [], pat: [], sty: [], st: [] }, cache = null, booted = today();
+let view = 'hoy', sel = today(), picks = null, q = '', F = { cat: [], sub: [], color: [], tone: [], size: [], mat: [], sea: [], pat: [], sty: [], st: [] }, cache = null, booted = today();
 const byId = id => S.items.find(i => i.id === id), pieces = ids => ids.map(byId).filter(Boolean);
 const tripOf = d => S.trips.find(t => d >= t.from && d <= t.to), tripDay = d => tripOf(d)?.days.find(x => x.date === d);
 const wxOf = d => tripOf(d) ? tripOf(d).wx?.[d] : S.wx?.days[d], hourOf = e => e?.time ? +e.time.slice(0, 2) : null;
@@ -138,9 +142,9 @@ const chip = (a, v, n, on) => `<button type="button" class="chip" data-a="${a}" 
 const opt = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${n}</option>`).join('');
 const OCCN = Object.fromEntries(Object.entries(OCC).map(([k, o]) => [k, o.n]));
 
-function board(s) {
+function board(s, act = 'swap') {
   const it = s.ids.map(id => S.items.find(i => i.id === id)).filter(Boolean), base = it.find(i => ['entero', 'arriba'].includes(L.cat(i))) || it[0];
-  return `<div class="stage" style="--c:${COLORS[base.color][1]}">${it.map(i => `<button type="button" class="p-${L.cat(i)}${i.cut ? '' : ' snap'}" data-a="swap" data-v="${esc(s.k)}" data-i="${esc(i.id)}" aria-label="Cambiar ${esc(label(i))}">${pic(i)}</button>`).join('')}</div>`;
+  return `<div class="stage" style="--c:${hexOf(base)}">${it.map(i => `<button type="button" class="p-${L.cat(i)}${i.cut ? '' : ' snap'}" data-a="${act}" data-v="${esc(act === 'swap' ? s.k : i.id)}" data-i="${esc(i.id)}" aria-label="${act === 'swap' ? 'Cambiar' : 'Ver'} ${esc(label(i))}">${pic(i)}</button>`).join('')}</div>`;
 }
 function lookHTML(s) {
   const o = OCC[s.occ], g = L.gaps(S.items, s.occ), e = s.e;
@@ -190,14 +194,14 @@ const V = {
     <div class="sec"><h2>Copia de seguridad</h2><p>${S.set.backupAt ? 'Última copia: ' + new Date(S.set.backupAt).toLocaleDateString('es') + '.' : 'Aún no has hecho ninguna.'} Si borras la app del iPhone se borra tu armario, así que guarda una copia en Archivos de vez en cuando.${S.drafts.length ? ' Lo que está por confirmar no entra en la copia.' : ''}</p><div class="row">${framed ? '' : btn('export', 'Guardar copia', 'btn')}${btn('import', 'Recuperar copia', 'btn line')}</div></div>
     ${(n => n ? `<div class="sec"><h2>Fondo blanco</h2><p>${n === 1 ? 'Hay 1 prenda' : `Hay ${n} prendas`} con la foto antigua. Puedes volver a la original desde la ficha de cada una.</p>${btn('whiteall', 'Poner fondo blanco', 'btn')}</div>` : '')(S.items.filter(i => !i.wb).length)}
     ${(t => t ? `<div class="sec"><h2>Lo que se lleva ahora</h2><p>${esc(t.temporada)}. Revisado el ${DF(t.fecha, { day: 'numeric', month: 'long', year: 'numeric' })}. Las propuestas lo tienen en cuenta.</p><ul class="tr">${t.resumen.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Fuentes: ${t.fuentes.map(f => `<a href="${esc(f.u)}" target="_blank" rel="noopener noreferrer">${esc(f.n)}</a>`).join(', ')}.</p></div>` : '')(trend())}
-    <p class="note" style="padding-bottom:20px">Outfitster 1.7. Tiempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
+    <p class="note" style="padding-bottom:20px">Outfitster 1.8. Tiempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
   }
 };
 const empty = () => `<div class="in empty"><img src="logo.svg" alt="" width="150" height="150"><h2>Tu armario está vacío</h2><p>Haz una foto a cada prenda, extendida sobre un fondo liso. Outfitster reconoce qué es y tú solo lo confirmas. También bolsos, joyas y complementos.</p>${btn('add', 'Añadir la primera', 'btn pop')}</div>`;
 // ---------- Filtros ----------
 const STY = { 1: 'Muy informal', 2: 'Informal', 3: 'Arreglado', 4: 'De vestir', 5: 'De gala' }, sty = i => String(Math.min(5, Math.max(1, Math.round(i.formal)))), nm = (o, n) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v[n]]));
 const FN = {
-  cat: { n: 'Tipo', o: CATS, v: i => [L.cat(i)] }, sub: { n: 'Subtipo', o: nm(SUBS, 1), v: i => [i.sub] }, color: { n: 'Color', o: nm(COLORS, 0), v: i => [i.color] },
+  cat: { n: 'Tipo', o: CATS, v: i => [L.cat(i)] }, sub: { n: 'Subtipo', o: nm(SUBS, 1), v: i => [i.sub] }, color: { n: 'Color', o: nm(COLORS, 0), v: i => L.cols(i) }, tone: { n: 'Tono', o: Object.fromEntries(Object.entries(TONE).map(([k, t]) => [k, t.n])), v: i => L.toneList(i) },
   size: { n: 'Talla', get o() { return Object.fromEntries([...new Set(S.items.map(i => i.size).filter(Boolean))].map(k => [' ' + k, k])); }, sort: (a, b) => L.bySize(a.trim(), b.trim()), v: i => i.size ? [' ' + i.size] : [] },
   mat: { n: 'Material', o: MATS, v: i => [i.mat] }, sea: { n: 'Época', o: SEAS, v: i => [...(i.sea || 'pvoi')] }, pat: { n: 'Estampado', o: PATS, v: i => [i.pat || 'liso'] },
   sty: { n: 'Estilo', o: STY, v: i => [sty(i)] }, st: { n: 'Estado', o: { fav: 'Favoritas', wash: 'Lavando', free: 'Disponibles' }, v: i => [i.fav && 'fav', i.wash ? 'wash' : 'free'].filter(Boolean) }
@@ -205,11 +209,11 @@ const FN = {
 function found(skip) {
   const words = L.norm(q).split(/\s+/).filter(Boolean);
   return S.items.filter(i => Object.entries(F).every(([g, v]) => g === skip || !v.length || FN[g].v(i).some(x => v.includes(x)))
-    && (!words.length || (h => { const tk = h.split(/[\s,]+/); return words.every(w => w.length < 3 || /^\d/.test(w) ? tk.includes(w) || tk.some(x => /\d\//.test(x) && x.startsWith(w)) : h.includes(w) || w.length > 3 && w.endsWith('s') && h.includes(w.replace(/e?s$/, ''))); })(L.norm([i.name, SUBS[i.sub][1], CATS[L.cat(i)], COLORS[i.color][0], MATS[i.mat], PATS[i.pat], i.size && 'talla ' + i.size, ...[...(i.sea || '')].map(s => SEAS[s])].join(' ')))));
+    && (!words.length || (h => { const tk = h.split(/[\s,]+/); return words.every(w => w.length < 3 || /^\d/.test(w) ? tk.includes(w) || tk.some(x => /\d\//.test(x) && x.startsWith(w)) : h.includes(w) || w.length > 3 && w.endsWith('s') && h.includes(w.replace(/e?s$/, ''))); })(L.norm([i.name, SUBS[i.sub][1], CATS[L.cat(i)], ...L.cols(i).map(k => COLORS[k][0]), ...L.toneList(i).map(k => TONE[k].n), MATS[i.mat], PATS[i.pat], i.size && 'talla ' + i.size, ...[...(i.sea || '')].map(s => SEAS[s])].join(' ')))));
 }
-const grid = () => { const li = found().sort((a, b) => b.at - a.at); return `<p class="count">${li.length === 1 ? '1 prenda' : li.length + ' prendas'}</p>` + (li.length ? `<div class="grid">${li.map(i => `<button type="button" class="g${i.wash ? ' off' : ''}" data-a="${picks ? 'pick' : 'edit'}" data-v="${esc(i.id)}"${picks ? ` aria-pressed="${picks.ids.has(i.id)}"` : ''}><span class="t" style="--c:${COLORS[i.color][1]}">${pic(i)}${i.wash ? '<span class="lock">Lavando</span>' : ''}</span><b>${esc(label(i))}</b><small>${esc(desc(i))}</small></button>`).join('')}</div>` : (c => c && !q && Object.values(F).flat().length === 1 ? `<div class="none"><p>Aún no tienes nada en ${CATS[c].toLowerCase()}.</p>${btn('add', 'Añadir fotos', 'btn pop')}</div>` : `<div class="none"><p>Nada coincide con lo que buscas.</p>${btn('fclear', 'Quitar filtros', 'btn line')}</div>`)(F.cat[0])); };
+const grid = () => { const li = found().sort((a, b) => b.at - a.at); return `<p class="count">${li.length === 1 ? '1 prenda' : li.length + ' prendas'}</p>` + (li.length ? `<div class="grid">${li.map(i => `<button type="button" class="g${i.wash ? ' off' : ''}" data-a="${picks ? 'pick' : 'edit'}" data-v="${esc(i.id)}"${picks ? ` aria-pressed="${picks.ids.has(i.id)}"` : ''}><span class="t" style="--c:${hexOf(i)}">${pic(i)}${i.wash ? '<span class="lock">Lavando</span>' : ''}</span><b>${esc(label(i))}</b><small>${esc(desc(i))}</small></button>`).join('')}</div>` : (c => c && !q && Object.values(F).flat().length === 1 ? `<div class="none"><p>Aún no tienes nada en ${CATS[c].toLowerCase()}.</p>${btn('add', 'Añadir fotos', 'btn pop')}</div>` : `<div class="none"><p>Nada coincide con lo que buscas.</p>${btn('fclear', 'Quitar filtros', 'btn line')}</div>`)(F.cat[0])); };
 const filterSheet = () => { const top = sheet.open ? sheet.scrollTop : 0;
-  show('Filtros', Object.entries(FN).map(([g, f]) => { const c = {}; for (const i of found(g)) for (const x of f.v(i)) c[x] = (c[x] || 0) + 1; const ks = Object.keys(f.o).filter(k => c[k] || F[g].includes(k)); if (f.sort) ks.sort(f.sort); return ks.length ? `<fieldset><legend>${f.n}</legend><div class="wrap">${ks.map(k => chip('ftog', g + '|' + k, `${g === 'color' ? dot(k) : ''}${esc(f.o[k])} <small>${c[k] || 0}</small>`, F[g].includes(k))).join('')}</div></fieldset>` : ''; }).join('') + `<div class="foot row">${btn('fclear', 'Limpiar', 'btn line')}${btn('close', 'Ver ' + (n => n === 1 ? '1 prenda' : n + ' prendas')(found().length), 'btn')}</div>`); sheet.scrollTop = top; };
+  show('Filtros', Object.entries(FN).map(([g, f]) => { const c = {}; for (const i of found(g)) for (const x of f.v(i)) c[x] = (c[x] || 0) + 1; const ks = Object.keys(f.o).filter(k => c[k] || F[g].includes(k)); if (f.sort) ks.sort(f.sort); return ks.length ? `<fieldset><legend>${f.n}</legend><div class="wrap">${ks.map(k => chip('ftog', g + '|' + k, `${g === 'color' ? dot(k) : g === 'tone' ? `<i style="background:${TONE[k].h}"></i>` : ''}${esc(f.o[k])} <small>${c[k] || 0}</small>`, F[g].includes(k))).join('')}</div></fieldset>` : ''; }).join('') + `<div class="foot row">${btn('fclear', 'Limpiar', 'btn line')}${btn('close', 'Ver ' + (n => n === 1 ? '1 prenda' : n + ' prendas')(found().length), 'btn')}</div>`); sheet.scrollTop = top; };
 function render() {
   if (sel < today()) sel = today();
   main.innerHTML = (framed ? '<div class="flash"><div class="in">Vista previa. Lo que guardes aquí no pasa a la app instalada.</div></div>' : '') + V[view]();
@@ -225,17 +229,44 @@ const close = () => sheet.close();
 let ed = null;
 const WARMN = { 1: 'Fresca', 2: 'Normal', 3: 'Abriga' };
 const press = (a, o, v) => Object.entries(o).map(([k, n]) => chip(a, k, n, Array.isArray(v) ? v.includes(k) : String(v) === k)).join('');
-const shot = i => `<div class="shot" style="--c:${COLORS[i.color]?.[1] || '#999'}">${pic(i)}</div>`;
+const shot = i => `<div class="shot" style="--c:${hexOf(i)}">${pic(i)}</div>`;
+// Colores (uno o varios), cuál es el principal y, si se quiere, el tono de cada uno
+function colorPick(i) {
+  const c = L.cols(i), real = c.filter(k => k !== 'multi');
+  return `<p class="full note">Marca todos los que tenga. Vuelve a tocar uno para quitarlo.</p>` + Object.entries(COLORS).filter(([k]) => k !== 'multi').map(([k, x]) => chip('ecol', k, dot(k) + x[0], c.includes(k))).join('')
+    + (real.length > 1 ? `<p class="full sub">¿Cuál es el principal?</p>` + real.map(k => chip('emain', k, dot(k) + COLORS[k][0], k === i.color)).join('') : '')
+    + real.map(k => `<p class="full sub">Tono de ${COLORS[k][0].toLowerCase()} <small>opcional</small></p>` + TONES[k].map(([t, n, h]) => chip('etone', k + '|' + t, `<i style="background:${h}"></i>${n}`, i.tones?.[k] === t)).join('')).join('');
+}
+// ---------- Combínamelo: conjuntos alrededor de una prenda ----------
+let cb = null;
+function combine(id, occ) {
+  const i = byId(id), t0 = temp(today()), SE = { frio: 'i', templado: 'po', calor: 'v' }, okT = t => [...SE[t]].some(x => (i.sea || 'pvoi').includes(x)), t = okT(t0) ? t0 : Object.keys(SE).find(okT);
+  const far = k => Math.abs(OCC[k].f - i.formal), day = dayOcc(today()); // si la prenda no pega con el plan de hoy, el tipo de plan que mejor le va
+  if (!occ) occ = SUBS[i.sub][4] ? 'deporte' : far(day) <= .9 && !OCC[day].sport ? day : ['casual', 'trabajo', 'cenaAmigos', 'cenaElegante', 'gala'].sort((a, b) => far(a) - far(b))[0];
+  const w = wxOf(today()), list = L.looks(S.items, occ, t, {}, 12, trend(), { must: i, taste: S.set.taste, rain: t === t0 && !!w && L.rainy(w) });
+  cb = { id, occ, t, now: t === t0, list, n: 0 }; combSheet();
+}
+function combSheet() {
+  const i = byId(cb.id), ids = cb.list[cb.n]?.ids, c = L.cat(i), any = k => S.items.some(x => L.cat(x) === k && !x.wash), need = [];
+  if (!ids) { if (c === 'abajo' || c !== 'arriba' && c !== 'entero' && !any('arriba')) need.push('una parte de arriba'); if (c === 'arriba' || c !== 'abajo' && c !== 'entero' && !any('abajo')) need.push('una parte de abajo'); }
+  const hot = ids ? L.chic(pieces(ids), trend(), cb.occ) : [], SN = { frio: 'los días de frío', templado: 'los días templados', calor: 'los días de calor' };
+  show('Combinar: ' + esc(label(i).toLowerCase()), `<label class="l" for="c-occ">¿Para qué plan?</label><select id="c-occ">${opt(OCCN, cb.occ)}</select>
+  ${cb.now ? '' : `<p class="note">Esta prenda es de otra época, así que el conjunto está pensado para ${SN[cb.t]}.</p>`}
+  ${ids ? `<div class="combo">${board({ ids }, 'edit')}</div>${hot.length ? `<p class="hot"><b>Se lleva ahora:</b> ${esc(hot.join(' y '))}.</p>` : ''}${any('calzado') || c === 'calzado' ? '' : '<p class="note">Añade algún calzado para completarlo.</p>'}
+  <div class="row mid">${btn('combback', 'Volver a la prenda', 'occ', cb.id)}</div><div class="foot row">${btn('combnext', 'Otro conjunto', 'btn line')}${btn('combok', 'Me lo pongo hoy', 'btn pop')}</div>`
+    : `<p class="note">Para combinarla necesito ${need.join(' y ') || 'más prendas'} en tu armario y que no ${need.length > 1 ? 'estén' : 'esté'} en la lavadora.</p><div class="foot row">${btn('combback', 'Volver a la prenda', 'btn line', cb.id)}</div>`}`);
+}
 function editor() {
   const top = sheet.open ? sheet.scrollTop : 0, i = ed.i, c = ed.cat, cf = ed.conf || {}, subs = Object.fromEntries(Object.entries(SUBS).filter(([, s]) => s[0] === c).map(([k, s]) => [k, s[1]]));
   const R = [['cat', 'Tipo', CATS[c], () => press('ecat', CATS, c)]];
   if (c) R.push(['sub', 'Subtipo', i.sub && SUBS[i.sub][1], () => press('esub', subs, i.sub)]);
-  R.push(['color', 'Color', dot(i.color) + COLORS[i.color][0], () => Object.entries(COLORS).map(([k, x]) => chip('ecol', k, dot(k) + x[0], k === i.color)).join('')]);
+  R.push(['color', L.cols(i).length > 1 ? 'Colores' : 'Color', dots(i) + esc(ctext(i)), () => colorPick(i)]);
   if (i.sub) R.push(['size', 'Talla', esc(i.size || ''), () => `<label class="l full" for="e-size">Escríbela o elige una</label><input type="text" id="e-size" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Por ejemplo, 32/34" value="${esc(i.size || '')}">` + L.sizes(c, i.sub).map(k => chip('esize', k, k, k === i.size)).join('')]);
   if (i.sub) R.push(['mat', 'Material', MATS[i.mat], () => press('emat', MATS, i.mat)], ['sea', 'Época', i.sea.length === 4 ? 'Todo el año' : [...i.sea].map(s => SEAS[s]).join(', '), () => press('esea', SEAS, [...i.sea])],
     ['pat', 'Estampado', PATS[i.pat], () => press('epat', PATS, i.pat)], ['sty', 'Estilo', STY[sty(i)], () => press('eform', STY, sty(i))], ['warm', 'Abrigo', WARMN[i.warm], () => press('ewarm', WARMN, i.warm)]);
   show(ed.isNew ? 'Revisa la prenda' : esc(label(i)), `${shot(i)}
   <div class="row mid">${btn('cut', i.cut ? 'Usar foto original' : 'Poner fondo blanco', 'btn line')}${ed.isNew ? '' : chip('eflag', 'fav', 'Favorita', i.fav) + chip('eflag', 'wash', 'Lavando', i.wash)}</div>
+  ${ed.isNew ? '' : `<div class="row mid">${btn('comb', 'Combínamelo', 'btn pop')}</div>`}
   ${ed.isNew ? '' : (u => `<p class="hint">${u ? `Te la has puesto ${u.n === 1 ? 'una vez' : u.n + ' veces'}. La última, el ${DF(u.last, { day: 'numeric', month: 'long' })}.` : 'Aún no has apuntado que te la hayas puesto.'}</p>`)(uses()[i.id])}
   ${ed.isNew ? `<p class="hint">${rev.done + S.drafts.length > 1 ? `<b>${rev.done + 1} de ${rev.done + S.drafts.length}.</b> ` : ''}${ed.fail ? 'No he podido analizar la foto. Elige tú los datos.' : 'He rellenado esto a partir de la foto. Toca lo que no cuadre para cambiarlo.'}</p>` : ''}
   <div class="rows">${R.map(([k, n, v, o]) => { const op = ed.open === k; return `<div class="fld"><button type="button" data-a="eopen" data-v="${k}" aria-expanded="${op}"><span>${n}</span><b id="v-${k}">${v || (k === 'size' ? 'Añadir' : 'Elegir')}</b>${cf[k] < ({ mat: .5, pat: .5 }[k] || .6) ? '<em>Compruébalo</em>' : ''}</button>${op ? `<div class="wrap">${o()}</div>` : ''}</div>`; }).join('')}</div>
@@ -273,9 +304,9 @@ async function analyse() {
     catch { job.err = true; break; }
     const wh = await whiten(d.img).catch(() => null);
     if (d.done || !S.drafts.includes(d)) continue;
-    const { conf, ...v } = g; Object.assign(d, v, { conf, done: 1 }); if (wh) Object.assign(d, { cut: wh.cut, wb: wh.err ? 0 : 1, color: wh.tones.main, many: wh.tones.many });
-    if (d.mat === 'vaquero' && ['azul', 'marino', 'celeste', 'gris'].includes(d.color)) d.color = 'denim';
-    if (d.many && d.pat !== 'liso') conf.color = 0; // puede ser multicolor: lo decide la persona
+    const { conf, ...v } = g; Object.assign(d, v, { conf, done: 1 }); if (wh) Object.assign(d, { cut: wh.cut, wb: wh.err ? 0 : 1, color: wh.tones.main, many: wh.tones.many, cols: wh.tones.many ? wh.tones.cols : undefined });
+    if (d.mat === 'vaquero' && !d.many && ['azul', 'marino', 'celeste', 'gris'].includes(d.color)) d.color = 'denim';
+    if (d.many) conf.color = 0; // propone varios colores: lo confirma la persona
     await putItem(d).catch(trouble); job.dl = 0; batchSheet();
   }
   job.busy = false; lock?.release?.().catch(() => {});
@@ -432,7 +463,7 @@ const A = {
   unok(k) { S.plans[k] = { ids: S.plans[k].ids, lk: 1, like: S.plans[k].like }; save('plans'); touch(); },
   swap(k, b) {
     const i = S.items.find(x => x.id === b.dataset.i), c = L.cat(i), li = S.items.filter(x => L.cat(x) === c && !x.wash && x.id !== i.id);
-    show('Cambiar por', `${li.length ? `<div class="grid" style="margin:0">${li.map(x => `<button type="button" class="g" data-a="swapto" data-v="${esc(k)}" data-i="${esc(i.id)}" data-j="${esc(x.id)}"><span class="t" style="--c:${COLORS[x.color][1]}">${pic(x)}</span><b>${esc(label(x))}</b><small>${esc(desc(x))}</small></button>`).join('')}</div>` : '<p>No tienes otra opción de este tipo.</p>'}${['encima', 'extra', 'bolsos', 'joyeria'].includes(c) ? `<div class="foot row"><button type="button" class="btn line" data-a="swapto" data-v="${esc(k)}" data-i="${esc(i.id)}" data-j="">Quitar del conjunto</button></div>` : ''}`);
+    show('Cambiar por', `${li.length ? `<div class="grid" style="margin:0">${li.map(x => `<button type="button" class="g" data-a="swapto" data-v="${esc(k)}" data-i="${esc(i.id)}" data-j="${esc(x.id)}"><span class="t" style="--c:${hexOf(x)}">${pic(x)}</span><b>${esc(label(x))}</b><small>${esc(desc(x))}</small></button>`).join('')}</div>` : '<p>No tienes otra opción de este tipo.</p>'}${['encima', 'extra', 'bolsos', 'joyeria'].includes(c) ? `<div class="foot row"><button type="button" class="btn line" data-a="swapto" data-v="${esc(k)}" data-i="${esc(i.id)}" data-j="">Quitar del conjunto</button></div>` : ''}`);
   },
   swapto(k, b) { S.plans[k] = { ...S.plans[k], like: 0, ids: planFor(k).ids.map(x => x === b.dataset.i ? b.dataset.j : x).filter(Boolean) }; save('plans'); close(); touch(); },
   occ(v) { const [id, o] = v.split('|'); learn(S.events.find(e => e.id === id), o); touch(); },
@@ -443,7 +474,24 @@ const A = {
   ecat(v) { ed.cat = v; delete ed.conf?.cat; if (ed.i.sub && SUBS[ed.i.sub][0] !== v) delete ed.i.sub; ed.open = ed.i.sub ? '' : 'sub'; editor(); },
   esub(v) { const m = SUBS[v][6].split(' '), i = ed.i; if (!m.includes(i.mat)) i.mat = m[0]; Object.assign(i, { sub: v, pat: i.pat || 'liso' }, L.defaults(v, i.mat)); delete ed.conf?.sub; ed.open = ''; editor(); },
   esize(v) { ed.i.size = ed.i.size === v ? '' : v; ed.open = ''; editor(); },
-  ecol(v) { delete ed.conf?.color; ed.i.color = v; ed.open = ''; editor(); }, emat(v) { ed.i.mat = v; delete ed.conf?.mat; Object.assign(ed.i, L.defaults(ed.i.sub, v)); ed.open = ''; editor(); },
+  ecol(v) {
+    const i = ed.i, c = L.cols(i).filter(k => k !== 'multi'), n = c.includes(v) ? c.filter(k => k !== v) : [...c, v]; delete ed.conf?.color;
+    if (!n.length) return toast('Tiene que quedar al menos un color.'); if (n.length > 8) return toast('Con ocho colores es suficiente.');
+    i.cols = n; i.color = n[0]; editor();
+  },
+  emain(v) { ed.i.cols = [v, ...L.cols(ed.i).filter(k => k !== v)]; ed.i.color = v; delete ed.conf?.color; editor(); },
+  etone(v) { const [k, t] = v.split('|'), o = { ...ed.i.tones }; if (o[k] === t) delete o[k]; else o[k] = t; ed.i.tones = o; editor(); },
+  async comb() {
+    const i = L.cleanColors(ed.i), n = S.items.findIndex(x => x.id === i.id); if (!i.sub || n < 0) return;
+    // si había cambios sin guardar en la ficha, se guardan para no perderlos
+    if (JSON.stringify(i) !== JSON.stringify(S.items[n])) { try { await putItem(i); } catch { return trouble(); } S.items[n] = i; cache = null; }
+    ed = null; combine(i.id); render();
+  },
+  combnext() { if (cb.list.length < 2) return toast('Con estas prendas solo sale un conjunto.'); cb.n = (cb.n + 1) % cb.list.length; combSheet(); }, combback(v) { A.edit(v); },
+  combok() {
+    const ids = cb.list[cb.n].ids, d = today(); S.set.taste = L.taste(S.set.taste, pieces(ids), cb.occ, 'puesto');
+    S.plans[d + '|occ'] = cb.occ; S.plans[d + '|dia'] = { ids, ok: true, lk: 1, t: '', occ: cb.occ, who: L.people('', cb.occ) }; save('plans', 'set'); view = 'hoy'; sel = d; close(); touch(); scrollTo(0, 0); toast('Apuntado como conjunto de hoy.');
+  }, emat(v) { ed.i.mat = v; delete ed.conf?.mat; Object.assign(ed.i, L.defaults(ed.i.sub, v)); ed.open = ''; editor(); },
   esea(v) { const s = ed.i.sea.includes(v) ? ed.i.sea.replace(v, '') : ed.i.sea + v; if (s) ed.i.sea = [...'pvoi'].filter(x => s.includes(x)).join(''); editor(); },
   epat(v) { ed.i.pat = v; delete ed.conf?.pat; ed.open = ''; editor(); }, eform(v) { ed.i.formal = +v; ed.open = ''; editor(); }, ewarm(v) { ed.i.warm = +v; ed.open = ''; editor(); }, eflag(v) { ed.i[v] = !ed.i[v]; editor(); },
   async cut(_, b) {
@@ -463,7 +511,7 @@ const A = {
   pickon() { picks = { ids: new Set() }; render(); }, pickoff() { picks = null; render(); }, pick(v) { picks.sure = false; picks.ids.has(v) ? picks.ids.delete(v) : picks.ids.add(v); render(); },
   async pickdel() { if (!picks.ids.size) return toast('Toca las prendas que quieras eliminar.'); if (!picks.sure) { picks.sure = true; return render(); } const ids = [...picks.ids]; try { for (const id of ids) { await tx('items', 'readwrite', s => s.delete(id)); S.items = S.items.filter(x => x.id !== id); } picks = null; toast(ids.length === 1 ? 'Prenda eliminada.' : ids.length + ' prendas eliminadas.'); } catch { trouble(); } touch(); },
   async esave() {
-    const { draft, done, conf, many, fail, cat, ...i } = ed.i, fresh = ed.isNew; if (!i.sub) return; if (fresh) i.at = Date.now();
+    const { draft, done, conf, many, fail, cat, ...raw } = ed.i, i = L.cleanColors(raw), fresh = ed.isNew; if (!i.sub) return; if (fresh) i.at = Date.now();
     try { await putItem(i); } catch { return trouble(); }
     const n = S.items.findIndex(x => x.id === i.id); n < 0 ? S.items.push(i) : S.items[n] = i; cache = null;
     if (fresh) { rev.done++; S.drafts = S.drafts.filter(d => d.id !== i.id); ed = null; return review(); }
@@ -493,6 +541,7 @@ document.addEventListener('input', e => { if (e.target.id === 'e-name') ed.i.nam
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.trip) { const tr = S.trips.find(x => x.id === t.dataset.trip); tr.done[t.dataset.k] = t.checked; save('trips'); const all = [...tr.list.filter(byId), ...tr.basics]; $('#t-n').textContent = `${all.filter(x => tr.done[x]).length} de ${all.length} en la maleta.`; }
+  if (t.id === 'c-occ') return combine(cb.id, t.value);
   if (t.dataset.s) { S.set[t.dataset.s] = t.value; save('set'); touch(); }
   if (t.dataset.ev) { learn(S.events.find(x => x.id === t.dataset.ev), t.value); close(); touch(); }
   if (t.dataset.day) { S.plans[t.dataset.day + '|occ'] = t.value; delete S.plans[t.dataset.day + '|dia']; save('plans'); close(); touch(); }
@@ -502,7 +551,7 @@ document.addEventListener('change', async e => {
     try {
       const j = JSON.parse(await t.files[0].text()); t.value = ''; if (j.app !== 'armario') throw 0;
       const okImg = s => typeof s === 'string' && /^data:image\/(png|jpeg);base64,[\w+/=]+$/.test(s) ? s : '';
-      const it = j.items.filter(i => typeof i.id === 'string' && own(SUBS, i.sub) && own(COLORS, i.color) && okImg(i.img)).map(i => ({ ...i, sea: /^[pvoi]{1,4}$/.test(i.sea) ? i.sea : SUBS[i.sub][5], size: L.cleanSize(i.size), formal: +i.formal || 3, warm: +i.warm || 2, img: okImg(i.img), cut: okImg(i.cut), auto: okImg(i.auto) }));
+      const it = j.items.filter(i => typeof i.id === 'string' && own(SUBS, i.sub) && own(COLORS, i.color) && okImg(i.img)).map(L.cleanColors).map(i => ({ ...i, sea: /^[pvoi]{1,4}$/.test(i.sea) ? i.sea : SUBS[i.sub][5], size: L.cleanSize(i.size), formal: +i.formal || 3, warm: +i.warm || 2, img: okImg(i.img), cut: okImg(i.cut), auto: okImg(i.auto) }));
       for (const i of it) { await putItem(i); const n = S.items.findIndex(x => x.id === i.id); n < 0 ? S.items.push(i) : S.items[n] = i; }
       Object.assign(S.plans, j.plans); const ids = new Set(S.events.map(e => e.id)); S.events.push(...j.events.filter(e => !ids.has(e.id) && /^\d{4}-\d\d-\d\d$/.test(e.date))); Object.assign(S.set.learned, j.set?.learned);
       const nums = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => Number.isFinite(v))), g = j.set?.taste; if (g && !S.set.taste?.n) S.set.taste = { i: nums(g.i), c: nums(g.c), p: nums(g.p), f: nums(g.f), n: +g.n || 0 };

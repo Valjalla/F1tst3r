@@ -30,7 +30,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 .look{padding-top:28px}
 .cap{margin-bottom:14px}.cap p{color:var(--dim);margin-top:6px}
 .occ{min-height:32px;color:var(--ink);font-weight:650;text-decoration:underline;text-underline-offset:3px}
-.stage{position:relative;aspect-ratio:1/1.14;border-radius:34px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 1.5px light-dark(#ffd0e2,#ffb8d6),0 12px 30px light-dark(#e0205c1f,#0000)}
+.stage{position:relative;isolation:isolate;aspect-ratio:1/1.14;border-radius:34px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 1.5px light-dark(#ffd0e2,#ffb8d6),0 12px 30px light-dark(#e0205c1f,#0000)}
 .stage button{position:absolute}
 .stage .cut{filter:drop-shadow(0 9px 12px #4a0a2838)}
 .p-arriba{left:3%;top:3%;width:55%;height:50%;z-index:2}.p-abajo{left:13%;top:43%;width:43%;height:54%;z-index:1}.p-entero{left:3%;top:3%;width:56%;height:92%}
@@ -109,3 +109,4 @@ dialog h3{font:600 18px/1.2 Titulos,sans-serif;margin:24px 0 10px}
 .ck{display:flex;align-items:center;gap:12px;min-height:56px;padding:5px 0;border-bottom:1px solid var(--line)}.ck input{flex:none;width:26px;height:26px;min-height:0;padding:0;accent-color:#c8145a;margin:0}.ck .t{flex:none;width:46px}.ck small{display:block}.ck:has(:checked) span{opacity:.55}
 .ev.one{display:block;width:100%;text-align:left}
 dialog .two,dialog select+fieldset,dialog input+label.l,dialog .two+label.l,dialog fieldset+label.l{margin-top:18px}.note a{color:inherit}input[type=date]{-webkit-appearance:none;appearance:none;width:100%}
+.fld .sub{font-weight:650;margin-top:12px}.fld .note{margin:0}.fld b i+i{margin-left:-14px}.combo{margin-top:16px}

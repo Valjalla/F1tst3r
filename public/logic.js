@@ -77,6 +77,41 @@ const L = (() => {
     naranja: ['Naranja', '#e07b30', 25], rojo: ['Rojo', '#c4252c', 358], burdeos: ['Burdeos', '#6a1a2c', 346],
     rosa: ['Rosa', '#eba5ba', 342], morado: ['Morado', '#74489a', 272], lila: ['Lila', '#c0a5dc', 268], dorado: ['Dorado', '#c39a45', 41], plata: ['Plateado', '#bfc3c9', null], multi: ['Multicolor', '#b795b4', null]
   };
+  // Tonos de cada color, opcionales: [clave, nombre, hex]
+  const TONES = {
+    negro: [['negropuro', 'Negro intenso', '#0b0b0c'], ['carbon', 'Negro carbón', '#2b2b2e'], ['negrolavado', 'Negro lavado', '#45454a']],
+    gris: [['perla', 'Gris perla', '#d3d3d6'], ['grisclaro', 'Gris claro', '#b5b5b9'], ['grisjaspe', 'Gris jaspeado', '#9a9a9f'], ['grisazul', 'Gris azulado', '#7d8894'], ['marengo', 'Gris marengo', '#55565c'], ['antracita', 'Gris antracita', '#38393e']],
+    blanco: [['blancopuro', 'Blanco puro', '#ffffff'], ['blancoroto', 'Blanco roto', '#f6f1e7'], ['marfil', 'Marfil', '#f5ecd7'], ['crudo', 'Crudo', '#ebe2cd']],
+    beige: [['crema', 'Crema', '#efe0c2'], ['arena', 'Arena', '#dcc7a1'], ['nude', 'Nude', '#e2c0a6'], ['topo', 'Topo', '#a79682'], ['caqui', 'Caqui claro', '#b8a77c'], ['camel', 'Camel', '#c1935a']],
+    marron: [['tostado', 'Tostado', '#a9764a'], ['cuero', 'Cuero', '#9a5b32'], ['caramelo', 'Caramelo', '#a8662b'], ['canela', 'Canela', '#9c5a3c'], ['chocolate', 'Chocolate', '#4a2c1d'], ['cafe', 'Café', '#5b3d2b']],
+    marino: [['marinooscuro', 'Marino oscuro', '#141c33'], ['marinoclasico', 'Marino clásico', '#1f2a4a'], ['tinta', 'Azul tinta', '#26385f']],
+    denim: [['denimclaro', 'Vaquero claro', '#a3bcd6'], ['denimmedio', 'Vaquero medio', '#5f81a8'], ['denimoscuro', 'Vaquero oscuro', '#2f435f'], ['denimgris', 'Vaquero grisáceo', '#73818f']],
+    azul: [['azulelectrico', 'Azul eléctrico', '#1f4fe0'], ['azulklein', 'Azul klein', '#0a2fa8'], ['cobalto', 'Azul cobalto', '#1c4fae'], ['petroleo', 'Azul petróleo', '#1f5a70'], ['acero', 'Azul acero', '#4f7cab']],
+    celeste: [['bebe', 'Azul bebé', '#c5dff2'], ['cielo', 'Azul cielo', '#93c4ec'], ['hielo', 'Azul hielo', '#dcecf5'], ['empolvadoazul', 'Azul empolvado', '#a5bacb']],
+    turquesa: [['aguamarina', 'Aguamarina', '#8fd8cc'], ['menta', 'Verde menta', '#a9e2c6'], ['turquesaintenso', 'Turquesa intenso', '#12a5a3'], ['pato', 'Azul pato', '#13737a']],
+    verde: [['esmeralda', 'Verde esmeralda', '#0f8a5b'], ['botella', 'Verde botella', '#14452f'], ['pino', 'Verde pino', '#26543f'], ['hierba', 'Verde hierba', '#4a9a3c'], ['salvia', 'Verde salvia', '#a0b397'], ['pistacho', 'Verde pistacho', '#b9d38a'], ['lima', 'Verde lima', '#b3d334']],
+    oliva: [['olivaclaro', 'Oliva claro', '#8d8d55'], ['militar', 'Verde militar', '#55573a'], ['musgo', 'Verde musgo', '#5f6b32']],
+    amarillo: [['mantequilla', 'Amarillo mantequilla', '#f7e7a6'], ['limon', 'Amarillo limón', '#f5e13c'], ['canario', 'Amarillo canario', '#ffd91a'], ['mostaza', 'Mostaza', '#c9962a'], ['ocre', 'Ocre', '#b98536']],
+    naranja: [['melocoton', 'Melocotón', '#f6b893'], ['coral', 'Coral', '#f2735c'], ['mandarina', 'Mandarina', '#f28522'], ['teja', 'Teja', '#b5532f'], ['terracota', 'Terracota', '#bd6446']],
+    rojo: [['rojovivo', 'Rojo vivo', '#e3141f'], ['cereza', 'Rojo cereza', '#a8122a'], ['carmin', 'Carmín', '#b3152f'], ['rojocoral', 'Rojo coral', '#e8483f'], ['ladrillo', 'Rojo ladrillo', '#9e3527']],
+    burdeos: [['vino', 'Rojo vino', '#5b1326'], ['granate', 'Granate', '#7c1c2b'], ['ciruela', 'Ciruela', '#5a1f3a'], ['frambuesa', 'Frambuesa', '#a31d4c']],
+    rosa: [['palo', 'Rosa palo', '#eccfcd'], ['rosabebe', 'Rosa bebé', '#f8d2de'], ['empolvado', 'Rosa empolvado', '#d9a9a8'], ['chicle', 'Rosa chicle', '#f78fc0'], ['fucsia', 'Fucsia', '#e0218a'], ['fresa', 'Rosa fresa', '#ea4f7f'], ['salmon', 'Salmón', '#f6a08f'], ['maquillaje', 'Rosa maquillaje', '#e8bba9'], ['rosamalva', 'Malva rosado', '#c48aa0']],
+    morado: [['berenjena', 'Berenjena', '#3f1f3f'], ['violeta', 'Violeta', '#6a35b1'], ['purpura', 'Púrpura', '#7d2a86'], ['uva', 'Uva', '#553063']],
+    lila: [['lavanda', 'Lavanda', '#cdbfe8'], ['malva', 'Malva', '#b794b8'], ['lilaclaro', 'Lila claro', '#dfd0ee'], ['glicinia', 'Glicinia', '#a58ad0']],
+    dorado: [['oroamarillo', 'Oro amarillo', '#d1a63c'], ['ororosa', 'Oro rosa', '#d5a08c'], ['bronce', 'Bronce', '#8f6a3a'], ['champan', 'Champán', '#e3d0a5']],
+    plata: [['plataclara', 'Plata clara', '#d5d8dc'], ['acerocolor', 'Acero', '#a4a9b0'], ['plomo', 'Plomo', '#7c8087']]
+  };
+  const TONE = Object.fromEntries(Object.entries(TONES).flatMap(([c, l]) => l.map(([k, n, h]) => [k, { n, h, c }])));
+  // Colores de una prenda: el primero es el principal
+  const cols = i => i.cols?.length > 1 ? i.cols : [i.color];
+  // Deja colores y tonos coherentes antes de guardar
+  function cleanColors(i) {
+    const { cols: c, tones: t, ...o } = i, l = [...new Set(Array.isArray(c) ? c : [])].filter(k => k !== 'multi' && Object.hasOwn(COLORS, k)).slice(0, 8);
+    if (l.length) o.color = l[0]; if (l.length > 1) o.cols = l;
+    const n = Object.fromEntries(Object.entries(t || {}).filter(([k, x]) => cols(o).includes(k) && Object.hasOwn(TONE, x) && TONE[x].c === k)); if (Object.keys(n).length) o.tones = n;
+    return o;
+  }
+  const toneList = i => cols(i).map(k => i.tones?.[k]).filter(Boolean);
   // Ocasiones: formalidad ideal (f), texto (why) y su código de vestimenta.
   // si / no: filtros de prenda que suman o restan; tr: cuánto cuentan las tendencias (1 si no se dice)
   const CLARO = ['celeste', 'rosa', 'lila', 'turquesa', 'amarillo', 'verde', 'azul', 'naranja'], NOCHE = ['negro', 'marino', 'burdeos', 'verde', 'morado', 'dorado', 'plata', 'rojo'];
@@ -183,6 +218,12 @@ const L = (() => {
     const d = Math.min(Math.abs(h - k), 360 - Math.abs(h - k));
     return d < 35 ? 0.1 : d > 145 ? -0.3 : -1;
   };
+  // Entre dos prendas con uno o varios colores: pesa el principal, y suma que una repita un color de la otra
+  function match(x, y) {
+    const m = clash(x.color, y.color); if (!(x.cols?.length > 1 || y.cols?.length > 1)) return m;
+    const a = cols(x), b = cols(y); let all = 0; for (const p of a) for (const q of b) all += clash(p, q);
+    return m * .65 + all / (a.length * b.length) * .35 + (a.some(p => b.includes(p)) ? .5 : 0);
+  }
   const FEST = ['rojo', 'burdeos', 'verde', 'dorado', 'plata'];
   const sport = i => !!SUBS[i.sub][4];
   const cat = i => SUBS[i.sub][0];
@@ -191,10 +232,11 @@ const L = (() => {
 
   // ¿Cumple la prenda un filtro como {cat: [...], color: [...]}? Tiene que cumplir todo lo que nombre
   const KEYS = { cat: i => SUBS[i.sub][0], sub: i => i.sub, color: i => i.color, mat: i => i.mat, pat: i => i.pat };
-  const is = (i, q) => { for (const k in KEYS) if (q[k] && !q[k].includes(KEYS[k](i))) return false; return true; };
+  // any: vale también un color secundario
+  const is = (i, q, any) => { for (const k in KEYS) if (q[k] && !(any && k === 'color' ? cols(i).some(c => q[k].includes(c)) : q[k].includes(KEYS[k](i)))) return false; return true; };
 
   // ---------- Tendencias: public/tendencias.json, que se revisa solo cada cierto tiempo ----------
-  const TREND = { subs: SUBS, colores: COLORS, mats: MATS, pats: PATS }, OF = { cat: CATS, sub: SUBS, color: COLORS, mat: MATS, pat: PATS }, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const TREND = { subs: SUBS, colores: COLORS, mats: MATS, pats: PATS, tonos: TONE }, OF = { cat: CATS, sub: SUBS, color: COLORS, mat: MATS, pat: PATS }, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   // Deja solo lo que la app entiende; null si no sirve
   function trends(j) {
     if (!j || !/^\d{4}-\d\d-\d\d$/.test(j.fecha)) return null;
@@ -206,13 +248,13 @@ const L = (() => {
     return T;
   }
   // Lo actual que es una prenda suelta, de 0 a 1,2
-  const hot = (i, T) => Math.min(1.2, (T.subs[i.sub] || 0) + (T.colores[i.color] || 0) + (T.mats[i.mat] || 0) * (['cuero', 'vaquera'].includes(i.sub) ? 0 : 1) + (i.pat === 'liso' ? 0 : T.pats[i.pat] || 0));
-  const combosIn = (set, T) => T.combos.filter(c => set.some(x => is(x, c.a) && set.some(y => y !== x && is(y, c.b)))).sort((a, b) => b.v - a.v);
+  const hot = (i, T) => Math.min(1.2, (T.subs[i.sub] || 0) + (T.colores[i.color] || 0) + Math.max(0, ...toneList(i).map(k => T.tonos[k] || 0)) + (T.mats[i.mat] || 0) * (['cuero', 'vaquera'].includes(i.sub) ? 0 : 1) + (i.pat === 'liso' ? 0 : T.pats[i.pat] || 0));
+  const combosIn = (set, T) => T.combos.filter(c => set.some(x => is(x, c.a, true) && set.some(y => y !== x && is(y, c.b, true)))).sort((a, b) => b.v - a.v);
   // Por qué un conjunto va con la temporada, para contarlo en pantalla
   function chic(set, T, occKey) {
     if (!T || OCC[occKey]?.tr === 0) return [];
     const c = combosIn(set, T).slice(0, 2).map(x => x.n); if (c.length) return c;
-    const e = {}; for (const i of set) for (const [g, k, n] of [['colores', i.color, () => 'el color ' + COLORS[i.color][0].toLowerCase()], ['mats', i.mat, () => MATS[i.mat].toLowerCase()], ['subs', i.sub, () => SUBS[i.sub][1].toLowerCase()], ['pats', i.pat, () => PATS[i.pat].toLowerCase()]]) { const v = T[g][k] || 0; if (v >= .4) e[n()] = v; }
+    const e = {}; for (const i of set) for (const [g, k, n] of [...toneList(i).map(t => ['tonos', t, () => 'el tono ' + TONE[t].n.toLowerCase()]), ['colores', i.color, () => 'el color ' + COLORS[i.color][0].toLowerCase()], ['mats', i.mat, () => MATS[i.mat].toLowerCase()], ['subs', i.sub, () => SUBS[i.sub][1].toLowerCase()], ['pats', i.pat, () => PATS[i.pat].toLowerCase()]]) { const v = T[g][k] || 0; if (v >= .4) e[n()] = v; }
     return Object.entries(e).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
   }
 
@@ -254,8 +296,8 @@ const L = (() => {
     if (temp === 'frio' && ['sandalias', 'corto', 'cortodep'].includes(i.sub)) s -= 3;
     if (temp === 'calor' && i.warm === 3) s -= 2;
     if (sport(i) !== !!o.sport) s -= o.sport ? 2 : 5;
-    if (o.sober) s += ['negro', 'marino', 'gris'].includes(i.color) ? 0.8 : i.color === 'blanco' && c === 'arriba' ? 0 : -3;
-    for (const q of o.si || []) if (is(i, q)) s += .6;
+    if (o.sober) s += cols(i).every(k => ['negro', 'marino', 'gris'].includes(k)) ? 0.8 : i.color === 'blanco' && c === 'arriba' ? 0 : -3;
+    for (const q of o.si || []) if (is(i, q, true)) s += .6;
     for (const q of o.no || []) if (is(i, q)) s -= q.v;
     if (T) s += hot(i, T) * .8 * (o.tr ?? 1);
     if (X.rain) s += wet(i);
@@ -265,34 +307,37 @@ const L = (() => {
     return s;
   }
   // used: {idPrenda: 0..1} según lo reciente que sea su último uso; T: tendencias
+  // X.must: prenda que tiene que salir sí o sí
   // X: {rain: llueve, taste: gustos, seen: conjuntos ya llevados con la misma gente}
   function looks(items, occKey, temp, used = {}, want = 12, T = null, X = {}) {
     const shift = X.taste?.f?.[occKey] || 0, o = shift ? { ...OCC[occKey], f: OCC[occKey].f + shift } : OCC[occKey], own2 = X.taste || X.seen, by = {}, tr = T ? o.tr ?? 1 : 0;
     // Qué lado de cada combinación de moda cumple cada prenda, calculado una sola vez
-    const A = new Map(), B = new Map(); if (tr) for (const i of items) for (const [m, k] of [[A, 'a'], [B, 'b']]) m.set(i, T.combos.reduce((n, c, j) => is(i, c[k]) ? n | 1 << j : n, 0));
+    const A = new Map(), B = new Map(); if (tr) for (const i of items) for (const [m, k] of [[A, 'a'], [B, 'b']]) m.set(i, T.combos.reduce((n, c, j) => is(i, c[k], true) ? n | 1 << j : n, 0));
     const duo = set => { let m = 0, v = 0; for (const x of set) if (A.get(x)) for (const y of set) if (x !== y) m |= A.get(x) & B.get(y); for (let j = 0; m; j++, m >>>= 1) if (m & 1) v += T.combos[j].v; return Math.min(v, 2) * tr; };
     for (const c in CATS) by[c] = [];
-    for (const i of items) if (!i.wash) by[cat(i)].push({ i, s: fit(i, o, temp, used, tr ? T : null, X) });
+    const must = X.must, mc = must && cat(must);
+    for (const i of items) if (must && cat(i) === mc ? i.id === must.id : !i.wash) by[cat(i)].push({ i, s: fit(i, o, temp, used, tr ? T : null, X) });
     for (const c in by) by[c].sort((a, b) => b.s - a.s || (a.i.id < b.i.id ? -1 : 1));
     const bases = [];
-    for (const a of by.arriba.slice(0, 14)) for (const b of by.abajo.slice(0, 14)) bases.push([a, b]);
-    for (const e of by.entero.slice(0, 12)) bases.push([e, { i: null, s: e.s }]); // una pieza cuenta como dos
+    if (mc !== 'entero') for (const a of by.arriba.slice(0, 14)) for (const b of by.abajo.slice(0, 14)) bases.push([a, b]);
+    if (mc !== 'arriba' && mc !== 'abajo') for (const e of by.entero.slice(0, 12)) bases.push([e, { i: null, s: e.s }]); // una pieza cuenta como dos
     const shoes = by.calzado.length ? by.calzado.slice(0, 8) : [{ i: null, s: -3 }], out = [];
     for (const b of bases) for (const z of shoes) {
       const set = [...b, z].filter(x => x.i).map(x => x.i);
       let s = b[0].s + b[1].s + z.s * 1.1 + pairs(set, o);
       let best = null;
       for (const e of by.encima.slice(0, 8)) {
-        if (set[0].sub === 'traje' && e.i.sub !== 'abrigo') continue;
+        if (mc !== 'encima' && set[0].sub === 'traje' && e.i.sub !== 'abrigo') continue;
         const v = e.s + pairs([...set, e.i], o) - pairs(set, o) + (temp === 'frio' ? 4 : temp === 'templado' ? 0.8 : -3);
-        if (v > 0 && (!best || v > best.v)) best = { v, i: e.i };
+        if ((v > 0 || mc === 'encima') && (!best || v > best.v)) best = { v, i: e.i };
       }
       if (best) { set.push(best.i); s += Math.min(best.v, 2); }
       // Un bolso, una joya y un complemento como mucho, y solo si suman
-      for (const g of o.sport ? [] : ['bolsos', 'joyeria', 'extra']) {
+      for (const g of o.sport ? [mc].filter(c => ['bolsos', 'joyeria', 'extra'].includes(c)) : ['bolsos', 'joyeria', 'extra']) {
         let ex = null;
         for (const e of by[g].slice(0, 12)) {
           const k = e.i.sub;
+          if (g === mc) { ex = { v: 0, i: e.i }; break; }
           if ((k === 'corbata' || k === 'pajarita') && (o.f < 4 || !['camisa', 'traje'].includes(set[0].sub))) continue;
           if (['bufanda', 'gorro', 'guantes'].includes(k) && temp !== 'frio' || k === 'paraguas' && !X.rain) continue;
           if (k === 'medias' && (temp === 'calor' || !set.some(i => ['vestido', 'fiesta', 'falda', 'faldalarga'].includes(i.sub)))) continue;
@@ -327,16 +372,16 @@ const L = (() => {
   function pairs(set, o) {
     let s = 0, pat = 0; const hues = new Set();
     for (let a = 0; a < set.length; a++) {
-      if (set[a].pat && set[a].pat !== 'liso' || set[a].color === 'multi') pat++;
+      if (set[a].pat && set[a].pat !== 'liso' || set[a].color === 'multi' || cols(set[a]).length > 2) pat++;
       if (COLORS[set[a].color][2] !== null) hues.add(set[a].color);
       for (let b = a + 1; b < set.length; b++) {
-        s += clash(set[a].color, set[b].color) * 0.6;
+        s += match(set[a], set[b]) * 0.6;
         s -= Math.max(0, Math.abs(set[a].formal - set[b].formal) - 1.3) * 0.5;
       }
     }
     if (pat > 1) s -= (pat - 1) * 1.6;
     if (hues.size > 2) s -= (hues.size - 2) * 1.2;
-    if (o.fest && set.some(i => FEST.includes(i.color))) s += 1.4;
+    if (o.fest && set.some(i => cols(i).some(k => FEST.includes(k)))) s += 1.4;
     return s;
   }
   // ---------- Con quién: para no repetir conjunto con la misma gente ----------
@@ -479,6 +524,6 @@ const L = (() => {
     }
     return out;
   }
-  return { trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
+  return { TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
 })();
 if (typeof module !== 'undefined') module.exports = L;
