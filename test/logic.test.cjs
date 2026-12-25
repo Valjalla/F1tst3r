@@ -66,4 +66,5 @@ const P={subs:{camiseta:1},mats:{algodon:1}},pi=p=>L.infer({...P,pats:p});A.equa
 const N=[it('jersey','rojo',{pat:'navideno'}),it('jersey','gris'),it('vaquero','denim'),it('botas','negro')],pk=(o,X)=>L.looks(N,o,'frio',{},12,TR,X)[0].ids;A(pk('navAmigos',{xmas:true}).includes(N[0].id));A(pk('casual',{}).includes(N[1].id));
 const B=[it('vestido','negro',{formal:4,shine:'lentejuelas'}),it('vestido','negro',{formal:4}),it('tacones','negro')],bk=o=>L.looks(B,o,'calor')[0].ids;A(bk('nochevieja').includes(B[0].id));for(const o of ['trabajo','funeral','ceremonia'])A(bk(o).includes(B[1].id),o);for(const o in L.OCC)A(Number.isFinite(L.OCC[o].bri),o);}
 console.time('moda');for(let i=0;i<14;i++)L.looks(big,'casual','frio',{},12,TR);console.timeEnd('moda');
+const Q=require('../public/portada.js');A.equal(Q.length,50);A.equal(new Set(Q.map(q=>q[0])).size,50);for(const q of Q){A.equal(q.length,3);A(q.every(x=>x.trim()&&x.length<=100),q[0]);}
 console.log('ok');

@@ -24,4 +24,5 @@ No hay dependencias ni compilación. `npm test` prueba el motor de conjuntos, la
 
 - `public/logic.js`: tipos de prenda, ocasiones, combinaciones y fechas.
 - `public/ia/ia.js`: reconocimiento, en un proceso aparte.
+- `public/portada.js`: pantalla de carga y sus 50 frases, con el original en inglés.
 - `public/app.js`: pantallas, fotos y almacenamiento.
