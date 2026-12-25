@@ -250,7 +250,8 @@ const V = {
 };
 const empty = () => `<div class="in empty"><img src="logo.svg" alt="" width="150" height="150"><h2>Tu armario está vacío</h2><p>Haz una foto a cada prenda, extendida sobre un fondo liso. Outfitster reconoce qué es y tú solo lo confirmas. También bolsos, joyas y complementos.</p>${btn('add', 'Añadir la primera', 'btn pop')}</div>`;
 // ---------- Filtros ----------
-const STY = { 1: 'Muy informal', 2: 'Informal', 3: 'Arreglado', 4: 'De vestir', 5: 'De gala' }, sty = i => String(Math.min(5, Math.max(1, Math.round(i.formal)))), nm = (o, n) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v[n]]));
+// Las claves llevan decimal para que se muestren en este orden
+const STY = { '1.0': 'Muy informal', '2.0': 'Informal', '3.0': 'Arreglado', '4.0': 'De vestir', '4.4': 'Fiesta', '5.0': 'De gala' }, sty = i => (i.formal === L.PARTY ? L.PARTY : Math.min(5, Math.max(1, Math.round(i.formal)))).toFixed(1), nm = (o, n) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v[n]]));
 const FN = {
   cat: { n: 'Tipo', o: { ...CATS, conjunto: 'Conjuntos' }, v: i => [L.cat(i), mates(i).length && 'conjunto'].filter(Boolean) }, sub: { n: 'Subtipo', o: nm(SUBS, 1), v: i => [i.sub] }, color: { n: 'Color', o: nm(COLORS, 0), v: i => L.cols(i) }, tone: { n: 'Tono', o: Object.fromEntries(Object.entries(TONE).map(([k, t]) => [k, t.n])), v: i => L.toneList(i) },
   size: { n: 'Talla', get o() { return Object.fromEntries([...new Set(S.items.map(i => i.size).filter(Boolean))].map(k => [' ' + k, k])); }, sort: (a, b) => L.bySize(a.trim(), b.trim()), v: i => i.size ? [' ' + i.size] : [] },
@@ -305,7 +306,7 @@ function keepEdit() { const i = L.cleanColors(ed.i), n = S.items.findIndex(x => 
 function combine(id, occ) {
   const i = byId(id), t0 = temp(today()), SE = { frio: 'i', templado: 'po', calor: 'v' }, okT = t => [...SE[t]].some(x => (i.sea || 'pvoi').includes(x)), t = okT(t0) ? t0 : Object.keys(SE).find(okT);
   const far = k => Math.abs(OCC[k].f - i.formal), day = dayOcc(today()); // si la prenda no pega con el plan de hoy, el tipo de plan que mejor le va
-  if (!occ) occ = SUBS[i.sub][4] ? 'deporte' : far(day) <= .9 && !OCC[day].sport ? day : ['casual', 'trabajo', 'cenaAmigos', 'cenaElegante', 'gala'].sort((a, b) => far(a) - far(b))[0];
+  if (!occ) occ = SUBS[i.sub][4] ? 'deporte' : i.formal === L.PARTY && !OCC[day].party ? 'fiesta' : far(day) <= .9 && !OCC[day].sport ? day : ['casual', 'trabajo', 'cenaAmigos', 'cenaElegante', 'gala'].sort((a, b) => far(a) - far(b))[0];
   const w = wxOf(today()), list = L.looks(S.items, occ, t, {}, 12, trend(), { must: i, taste: S.set.taste, favs: favs(), rain: t === t0 && !!w && L.rainy(w), xmas: xmas(today()), hallow: hallow(today()) });
   cb = { id, occ, t, now: t === t0, list, n: 0 }; combSheet();
 }

@@ -1,6 +1,8 @@
 // Lógica pura de Armario: sin DOM, sin red. Se puede probar con Node.
 const L = (() => {
   // Subtipos: [categoría, nombre, formalidad 1-5, abrigo 1-3, deporte, épocas (p v o i), materiales habituales]
+  // Nivel de formalidad «Fiesta»: entre de vestir (4) y de gala (5). Ningún otro valor de serie coincide con él
+  const PARTY = 4.4;
   const SUBS = {
     camiseta: ['arriba', 'Camiseta manga corta', 1.6, 1, 0, 'pv', 'algodon poliester lino'], camisetaml: ['arriba', 'Camiseta manga larga', 1.9, 2, 0, 'poi', 'algodon punto poliester'],
     tirantes: ['arriba', 'Camiseta de tirantes', 1.4, 1, 0, 'v', 'algodon poliester punto'], top: ['arriba', 'Top', 2.6, 1, 0, 'pv', 'algodon seda poliester encaje'],
@@ -13,7 +15,7 @@ const L = (() => {
     leggings: ['abajo', 'Leggings', 1.2, 2, 1, 'poi', 'poliester algodon'], corto: ['abajo', 'Pantalón corto', 1.6, 1, 0, 'v', 'algodon vaquero lino'],
     cortodep: ['abajo', 'Pantalón corto deportivo', 1, 1, 1, 'v', 'poliester algodon'], falda: ['abajo', 'Falda corta', 3, 1, 0, 'pvo', 'algodon poliester vaquero cuero'],
     faldalarga: ['abajo', 'Falda larga', 3.5, 2, 0, 'pvoi', 'poliester algodon seda punto'],
-    vestido: ['entero', 'Vestido', 3.4, 1, 0, 'pvo', 'algodon poliester punto lino'], fiesta: ['entero', 'Vestido de fiesta', 4.8, 1, 0, 'pvoi', 'seda poliester terciopelo encaje gasa'],
+    vestido: ['entero', 'Vestido', 3.4, 1, 0, 'pvo', 'algodon poliester punto lino'], fiesta: ['entero', 'Vestido de fiesta', 4.4, 1, 0, 'pvoi', 'seda poliester terciopelo encaje gasa'],
     mono: ['entero', 'Mono', 3.6, 2, 0, 'pvo', 'algodon poliester vaquero'], traje: ['entero', 'Traje completo', 4.6, 2, 0, 'pvoi', 'punto poliester lino'],
     americana: ['encima', 'Americana o blazer', 4, 2, 0, 'poi', 'poliester punto lino terciopelo'], abrigo: ['encima', 'Abrigo', 4, 3, 0, 'oi', 'punto poliester'],
     gabardina: ['encima', 'Gabardina', 3.8, 2, 0, 'po', 'algodon poliester nailon'], cuero: ['encima', 'Chaqueta de cuero', 2.8, 2, 0, 'po', 'cuero ante'],
@@ -26,7 +28,7 @@ const L = (() => {
     sandalias: ['calzado', 'Sandalias', 2, 1, 0, 'v', 'cuero lona'],
     bolso: ['bolsos', 'Bolso de mano', 3.4, 1, 0, 'pvoi', 'cuero lona nailon'], bandolera: ['bolsos', 'Bandolera', 2.8, 1, 0, 'pvoi', 'cuero nailon lona'],
     shopper: ['bolsos', 'Bolso grande o tote', 2.6, 1, 0, 'pvoi', 'cuero lona algodon'], mochila: ['bolsos', 'Mochila', 1.6, 1, 0, 'pvoi', 'nailon lona cuero'],
-    clutch: ['bolsos', 'Bolso de fiesta', 4.7, 1, 0, 'pvoi', 'seda cuero terciopelo'], rinonera: ['bolsos', 'Riñonera', 1.4, 1, 0, 'pvoi', 'nailon cuero lona'], maletin: ['bolsos', 'Maletín', 3.8, 1, 0, 'pvoi', 'cuero nailon lona'],
+    clutch: ['bolsos', 'Bolso de fiesta', 4.4, 1, 0, 'pvoi', 'seda cuero terciopelo'], rinonera: ['bolsos', 'Riñonera', 1.4, 1, 0, 'pvoi', 'nailon cuero lona'], maletin: ['bolsos', 'Maletín', 3.8, 1, 0, 'pvoi', 'cuero nailon lona'],
     collar: ['joyeria', 'Collar', 3.6, 1, 0, 'pvoi', 'oro plata perlas'], pendientes: ['joyeria', 'Pendientes', 3.6, 1, 0, 'pvoi', 'oro plata perlas'], pulsera: ['joyeria', 'Pulsera', 3.2, 1, 0, 'pvoi', 'oro plata perlas cuero'],
     anillo: ['joyeria', 'Anillo', 3.4, 1, 0, 'pvoi', 'oro plata'], reloj: ['joyeria', 'Reloj', 3.2, 1, 0, 'pvoi', 'plata cuero oro'], broche: ['joyeria', 'Broche', 3.8, 1, 0, 'pvoi', 'oro plata perlas'], joya: ['joyeria', 'Otra joya', 3.8, 1, 0, 'pvoi', 'oro plata perlas'],
     cinturon: ['extra', 'Cinturón', 3, 1, 0, 'pvoi', 'cuero lona'], bufanda: ['extra', 'Bufanda', 3, 3, 0, 'oi', 'punto'], panuelo: ['extra', 'Pañuelo o fular', 3.4, 1, 0, 'pvoi', 'seda algodon gasa'],
@@ -94,7 +96,7 @@ const L = (() => {
   // Valores por defecto de una prenda según su subtipo y su material
   function defaults(sub, mat) {
     const [, , f, w, , s] = SUBS[sub], c = SUBS[sub][0]; let formal = f, warm = w, sea = s;
-    if (['seda', 'terciopelo', 'encaje'].includes(mat)) formal = Math.min(5, f + .5);
+    if (f !== PARTY && ['seda', 'terciopelo', 'encaje'].includes(mat)) formal = Math.min(5, f + .5);
     if (c === 'arriba' || c === 'entero' || c === 'abajo') {
       if (mat === 'lino' || mat === 'gasa') { warm = 1; sea = 'pv'; }
       if (['punto', 'pana', 'terciopelo'].includes(mat) && w > 1) { warm = Math.min(3, w + 1); sea = 'oi'; }
@@ -203,7 +205,7 @@ const L = (() => {
   };
   // Cuánto encajan los brillos en cada ocasión
   const BRI = { nochevieja: 1.4, discoteca: 1.1, fiesta: .8, gala: .8, despedida: .6, navEmpresa: .5, nochebuena: .5, navAmigos: .5, bodaNoche: .5, opera: .4, concierto: .4, cenaElegante: .3, boda: .2, navFamilia: .2, cita: .2, cenaAmigos: .1, bodaDia: -.6, ceremonia: -.7, comidaFamilia: -.4, casual: -.6, playa: -.6, viaje: -.9, trabajo: -1.1, entrevista: -1.6, deporte: -1.6, aireLibre: -1.6, funeral: -4 };
-  for (const k in OCC) { OCC[k].bri = BRI[k] || 0; OCC[k].key = k; }
+  for (const k in OCC) { OCC[k].bri = BRI[k] || 0; OCC[k].key = k; OCC[k].party = { fiesta: 1.8, discoteca: 1.6, despedida: 1, nochevieja: .6, gala: -.6, opera: -.3 }[k] || 0; }
   for (const k of ['navFamilia', 'navAmigos', 'navEmpresa', 'nochebuena']) OCC[k].nav = { navFamilia: 1, navAmigos: 1.4, navEmpresa: -.3, nochebuena: .2 }[k];
 
   // ---------- Fiestas de España: las nacionales y otras fechas señaladas. Se calculan aquí, sin internet ----------
@@ -380,6 +382,7 @@ const L = (() => {
     if (temp === 'frio' && ['sandalias', 'corto', 'cortodep'].includes(i.sub)) s -= 3;
     if (temp === 'calor' && i.warm === 3) s -= 2;
     if (sport(i) !== !!o.sport) s -= o.sport ? 2 : X.style === 'deportivo' && o.f <= 2.9 && !o.sober ? .8 : 5;
+    if (i.formal === PARTY) s += o.party;
     s += vibe(i, o, X) - bare(i, o.key);
     if (o.sober) s += cols(i).every(k => ['negro', 'marino', 'gris'].includes(k)) ? 0.8 : i.color === 'blanco' && c === 'arriba' ? 0 : -3;
     for (const q of o.si || []) if (is(i, q, true)) s += .6;
@@ -668,6 +671,6 @@ const L = (() => {
     }
     return out;
   }
-  return { mates, kits, kitsIn, STYLES, FITS, LENS, NECKS, parts, guess, styles, styled, SHINE, glow, holidays, TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
+  return { PARTY, mates, kits, kitsIn, STYLES, FITS, LENS, NECKS, parts, guess, styles, styled, SHINE, glow, holidays, TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
 })();
 if (typeof module !== 'undefined') module.exports = L;
