@@ -9,7 +9,7 @@ const today = () => L.iso(new Date());
 
 // ---------- Datos: todo en IndexedDB, dentro del teléfono ----------
 let dbh = null;
-const S = { items: [], drafts: [], plans: {}, events: [], trend: null, wx: null, trips: [], outfits: [], people: [], set: { lab: 'trabajo', fin: 'casual', temp: '', cal: '', calAt: 0, learned: {}, backupAt: 0 } };
+const S = { items: [], drafts: [], plans: {}, events: [], trend: null, wx: null, trips: [], outfits: [], favs: [], people: [], set: { lab: 'trabajo', fin: 'casual', temp: '', cal: '', calAt: 0, learned: {}, backupAt: 0 } };
 const openDB = () => new Promise((ok, no) => { const r = indexedDB.open('armario', 1); r.onupgradeneeded = () => { r.result.createObjectStore('items', { keyPath: 'id' }); r.result.createObjectStore('kv'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const tx = (st, mode, f) => new Promise((ok, no) => { if (!dbh) return no(Error('sin almacenamiento')); const t = dbh.transaction(st, mode), r = f(t.objectStore(st)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); });
 const trouble = () => toast('No se ha podido guardar en este dispositivo. Revisa el espacio libre.');
@@ -180,7 +180,7 @@ function lookHTML(s) {
   ${kitNote(s.ids)}
   ${s.ids.length ? dupeHTML(s.ids, s.who, s.k.slice(0, 10), s.k) : ''}
   ${g.hard.length ? `<p class="note">Para completar el conjunto falta ${g.hard.join(' y ')}. Añade fotos en Armario.</p>` : g.soft.length ? `<p class="note">Con lo que tienes, ${g.soft.join(' y ')} no ${g.soft.length > 1 ? 'llegan' : 'llega'} al nivel de este plan. Es lo más parecido que hay en tu armario.</p>` : ''}
-  ${s.ids.length ? `<div class="row acts">${s.ok ? btn('unok', 'Elegido. Deshacer', 'btn line', s.k) : btn('ok', 'Me lo pongo', 'btn pop', s.k) + btn('next', 'Otra propuesta', 'btn line', s.k)}</div>${s.ok ? '' : `<div class="row taste">${chip('like', s.k, 'Me gusta', s.like)}${chip('nope', s.k, 'No me lo pondría')}</div>`}<div class="row mid">${btn('who', whoText(s.who) ? cap(whoText(s.who)) : '¿Con quién?', 'occ', s.k)}${btn('keep', 'Guardar en mis outfits', 'occ', s.k)}</div>` : ''}</div></section>`;
+  ${s.ids.length ? `<div class="row acts">${s.ok ? btn('unok', 'Elegido. Deshacer', 'btn line', s.k) : btn('ok', 'Me lo pongo', 'btn pop', s.k) + btn('next', 'Otra propuesta', 'btn line', s.k)}</div>${s.ok ? '' : `<div class="row taste">${chip('like', s.k, 'Me gusta', s.like)}${chip('nope', s.k, 'No me lo pondría')}</div>`}<div class="row mid">${btn('who', whoText(s.who) ? cap(whoText(s.who)) : '¿Con quién?', 'occ', s.k)}${btn('keep', 'Guardar en mis outfits', 'occ', s.k)}</div>${s.ok ? '' : `<div class="row mid">${btn('inspgo', '¿No te convence? Busca inspiración', 'occ', s.k)}</div>`}` : ''}</div></section>`;
 }
 function wxLine(d) {
   const w = wxOf(d), tr = tripOf(d), where = tr ? tr.dest : S.set.city?.n;
@@ -189,7 +189,38 @@ function wxLine(d) {
 }
 // ---------- Mis outfits ----------
 let tab = 'hoy';
-const segHTML = () => `<div class="in"><div class="seg">${chip('tab', 'hoy', 'Propuestas', tab === 'hoy')}${chip('tab', 'mis', 'Mis outfits' + (S.outfits.length ? ` <small>${S.outfits.length}</small>` : ''), tab === 'mis')}</div></div>`;
+const segHTML = () => `<div class="in"><div class="seg">${chip('tab', 'hoy', 'Propuestas', tab === 'hoy')}${chip('tab', 'insp', 'Inspiración', tab === 'insp')}${chip('tab', 'mis', 'Mis outfits' + (S.outfits.length ? ` <small>${S.outfits.length}</small>` : ''), tab === 'mis')}</div></div>`;
+// ---------- Inspiración: looks al azar y los favoritos ----------
+// k: plan del que se viene, si se viene de una propuesta que no convence
+const insp = { list: [], t: '', shown: new Set(), fav: false, k: '' };
+const favKey = ids => [...ids].sort().join(), favOf = ids => S.favs.find(f => favKey(f.ids) === favKey(ids));
+function ideas() {
+  const t = temp(sel), X = { taste: S.set.taste, rain: !!wxOf(sel) && L.rainy(wxOf(sel)), xmas: xmas(sel), hallow: hallow(sel) };
+  insp.t = t; insp.list = L.inspire(S.items, t, 4, trend(), X, insp.shown);
+  for (const ids of insp.list) insp.shown.add(L.baseKey(pieces(ids))); if (insp.shown.size > 80) insp.shown = new Set([...insp.shown].slice(-40));
+}
+const inspDay = () => { const e = insp.k.startsWith(sel) && slots(sel).find(s => s.k === insp.k && s.e)?.e; return e ? '«' + e.title + '»' : sel === today() ? 'hoy' : sel === L.add(today(), 1) ? 'mañana' : 'el ' + DF(sel, { weekday: 'long', day: 'numeric' }); };
+const heart = on => `<svg viewBox="0 0 24 24" aria-hidden="true"${on ? ' class="on"' : ''}><path d="M12 20S4 15 4 9a4.300 4.300 0 0 1 8-2.200A4.300 4.300 0 0 1 20 9c0 6-8 11-8 11Z"/></svg>`;
+const ideaHTML = (ids, n) => `<section class="look"><div class="in">${board({ ids }, 'edit')}${kitNote(ids)}<div class="row acts">${btn('inspwear', 'Me lo pongo', 'btn pop', n)}<button type="button" class="btn line fav" data-a="insplike" data-v="${n}" aria-pressed="${!!favOf(ids)}">${heart(favOf(ids))}${favOf(ids) ? 'En favoritos' : 'Favorito'}</button></div></div></section>`;
+function inspHTML() {
+  if (insp.t !== temp(sel) || !insp.list.length || insp.list.some(l => l.some(id => !byId(id) || byId(id).wash))) ideas();
+  const N = S.favs.length, sub = `<div class="in"><div class="wrap subs">${chip('inspfav', '', 'Ideas', !insp.fav)}${chip('inspfav', '1', 'Favoritos' + (N ? ` <small>${N}</small>` : ''), insp.fav)}</div><p class="hint">«Me lo pongo» lo apunta para ${esc(inspDay())}. ${insp.fav ? '' : 'Van al azar con lo que tienes, según la temperatura y sin pensar en el plan.'}</p></div>`;
+  if (insp.fav) return sub + `<div class="in">${N ? `<div class="grid">${[...S.favs].sort((a, b) => b.at - a.at).map(f => `<div class="fit">${pieces(f.ids).length ? board({ ids: f.ids }, 'favsee', f.id) : ''}${btn('favsee', `<b>${esc(cap(pieces(f.ids).filter(i => ['arriba', 'abajo', 'entero'].includes(L.cat(i))).map(i => label(i).toLowerCase()).join(' y ')) || 'Look')}</b>`, '', f.id)}</div>`).join('')}</div>` : `<div class="none"><p>Aún no tienes favoritos. Toca el corazón en las ideas que te gusten y las tendrás aquí para cuando una propuesta no te convenza.</p>${btn('inspfav', 'Ver ideas', 'btn pop')}</div>`}</div>`;
+  return insp.list.length ? sub + insp.list.map(ideaHTML).join('') + `<div class="in"><div class="row more">${btn('inspnew', 'Dame otras ideas', 'btn pop')}</div></div>` : sub + '<div class="in"><div class="none"><p>Para crear looks necesito al menos una parte de arriba y una de abajo, o un vestido, que no estén en la lavadora.</p></div></div>';
+}
+function favSheet(f) {
+  const li = pieces(f.ids);
+  show('Look favorito', `${li.length ? `<div class="combo">${board({ ids: f.ids }, 'edit')}</div>` : ''}${li.length < f.ids.length ? '<p class="note">Falta alguna prenda que ya no está en tu armario.</p>' : ''}${li.some(i => i.wash) ? '<p class="note">Alguna prenda está en la lavadora.</p>' : ''}
+  <p class="hint">«Me lo pongo» lo apunta para ${esc(inspDay())}.</p><div class="row mid">${btn('favoff', 'Quitar de favoritos', 'btn line', f.id)}</div>${li.length ? `<div class="foot row">${btn('favwear', 'Me lo pongo', 'btn pop', f.id)}</div>` : ''}`);
+}
+// Apunta un look para el día elegido. Si ese día hay varios planes, pregunta para cuál es
+let wearing = [];
+function wearIdea(ids) {
+  wearing = pieces(ids).map(i => i.id); const l = slots(sel).filter(s => s.occ);
+  if (insp.k.startsWith(sel) && l.some(s => s.k === insp.k)) return A.weark(insp.k);
+  if (l.length < 2) return A.weark(l[0]?.k || sel + '|dia');
+  show('¿Para qué te lo pones?', `<div class="ways">${l.map(s => btn('weark', `<b>${s.e ? esc(s.e.title) : 'Para el día'}</b><small>${esc([s.e?.time, OCC[s.occ].n].filter(Boolean).join(' · '))}</small>`, '', s.k)).join('')}</div>`);
+}
 function misHTML() {
   return `<header><div class="in top"><div><h1>Mis outfits</h1><p>Los looks que creas tú</p></div>${btn('mk', 'Crear', 'btn pop')}</div></header>${segHTML()}<div class="in pad">${S.outfits.length ? `<div class="grid">${[...S.outfits].sort((a, b) => b.at - a.at).map(o => `<div class="fit">${pieces(o.ids).length ? board({ ids: o.ids }, 'outsee', o.id) : ''}${btn('outsee', `<b>${esc(o.n)}</b>`, '', o.id)}</div>`).join('')}</div>` : `<div class="none"><p>Aún no has creado ninguno. Elige tú las prendas, o guarda aquí una propuesta que te guste.</p>${btn('mk', 'Crear mi primer outfit', 'btn pop')}</div>`}</div>`;
 }
@@ -200,7 +231,7 @@ const V = {
     const wk = days.map(d => `<button type="button" data-a="day" data-v="${d}" aria-pressed="${d === sel}" class="${evs(d).some(e => occOf(e).occ) ? 'has' : ''}">${DF(d, { weekday: 'short' })}<b>${+d.slice(8)}</b></button>`).join('');
     const head = `<header class="wk"><div class="in"><img class="logo" src="logo.svg" alt="Outfitster" width="60" height="60"><h1>${sel === t ? 'Hoy' : sel === L.add(t, 1) ? 'Mañana' : cap(DF(sel, { weekday: 'long' }))}</h1><p>${cap(DF(sel, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>${festRaw(sel).length ? `<p class="wx">${festRaw(sel).map(h => esc(h.title) + (h.nat ? ', festivo nacional' : '')).join('. ')}</p>` : ''}${wxLine(sel)}<div class="week">${wk}</div></div></header>`;
     if (!S.items.length) return head + (S.drafts.length ? pend() : empty());
-    const seg = segHTML();
+    const seg = segHTML(); if (tab === 'insp') return head + seg + pend() + inspHTML();
     const P = plan(sel), main = P.filter(s => s.e), day = P.filter(s => !s.e), minor = slots(sel).filter(s => s.e && !s.occ);
     return head + seg + pend() + [...main, ...day].map(lookHTML).join('') + (minor.length ? `<div class="in">${minor.map(s => `<div class="minor"><span>${esc(s.e.title)}<small>${esc(s.e.time)} Sirve el conjunto del día.</small></span>${btn('pickocc', 'Pide otro', 'occ', s.k)}</div>`).join('')}</div>` : '') + `<div class="in"><div class="row more">${btn('hist', 'Historial', 'btn line')}${btn('trip', 'Preparar maleta', 'btn line')}</div></div>`;
   },
@@ -232,7 +263,7 @@ const V = {
     <div class="sec"><h2>Copia de seguridad</h2><p>${S.set.backupAt ? 'Última copia: ' + new Date(S.set.backupAt).toLocaleDateString('es') + '.' : 'Aún no has hecho ninguna.'} Si borras la app del iPhone se borra tu armario, así que guarda una copia en Archivos de vez en cuando.${S.drafts.length ? ' Lo que está por confirmar no entra en la copia.' : ''}</p><div class="row">${framed ? '' : btn('export', 'Guardar copia', 'btn')}${btn('import', 'Recuperar copia', 'btn line')}</div></div>
     ${(n => n ? `<div class="sec"><h2>Fondo blanco</h2><p>${n === 1 ? 'Hay 1 prenda' : `Hay ${n} prendas`} con la foto antigua. Puedes volver a la original desde la ficha de cada una.</p>${btn('whiteall', 'Poner fondo blanco', 'btn')}</div>` : '')(S.items.filter(i => !i.wb).length)}
     ${(t => t ? `<div class="sec"><h2>Lo que se lleva ahora</h2><p>${esc(t.temporada)}. Revisado el ${DF(t.fecha, { day: 'numeric', month: 'long', year: 'numeric' })}. Las propuestas lo tienen en cuenta.</p><ul class="tr">${t.resumen.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Fuentes: ${t.fuentes.map(f => `<a href="${esc(f.u)}" target="_blank" rel="noopener noreferrer">${esc(f.n)}</a>`).join(', ')}.</p></div>` : '')(trend())}
-    <p class="note" style="padding-bottom:20px">Outfitster 1.16. Tiempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
+    <p class="note" style="padding-bottom:20px">Outfitster 1.17. Tiempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
   }
 };
 const empty = () => `<div class="in empty"><img src="logo.svg" alt="" width="150" height="150"><h2>Tu armario está vacío</h2><p>Haz una foto a cada prenda, extendida sobre un fondo liso. Outfitster reconoce qué es y tú solo lo confirmas. También bolsos, joyas y complementos.</p>${btn('add', 'Añadir la primera', 'btn pop')}</div>`;
@@ -538,7 +569,7 @@ function tripSheet(t) {
 const planFor = k => plan(k.slice(0, 10)).find(s => s.k === k);
 const learn = (e, occ) => { e.occ = occ; S.set.learned[L.norm(e.title).trim()] = occ; delete S.plans[e.date + '|' + e.id]; save('events', 'set', 'plans'); };
 const A = {
-  go(v) { view = v; if (v === 'hoy' && !sheet.open) tab = 'hoy'; picks = null; if (v === 'hoy') sel = today(); render(); scrollTo(0, 0); }, day(v) { sel = v; render(); }, close() { close(); },
+  go(v) { view = v; if (v === 'hoy' && !sheet.open) tab = 'hoy'; picks = null; if (v === 'hoy') sel = today(); render(); scrollTo(0, 0); }, day(v) { sel = v; insp.k = ''; render(); }, close() { close(); },
   add() { show('Añadir al armario', `<div class="ways">${btn('gallery', '<b>Elegir de la galería</b><small>Una o muchas a la vez. Las analizo todas y luego las confirmas una a una.</small>')}${btn('camera', '<b>Hacer una foto</b><small>De una prenda, un bolso, una joya o un complemento.</small>')}</div><p class="hint">Mejor una sola prenda en cada foto, sobre un fondo liso.</p>`); },
   gallery() { $('#file').click(); }, camera() { $('#cam').click(); },
   pending() { rev.done = 0; rev.later.clear(); if (left() && !job.busy) analyse(); if (S.drafts.some(d => d.done)) review(); else batchSheet(true); }, review() { review(); }, retry() { analyse(); batchSheet(true); },
@@ -555,7 +586,21 @@ const A = {
   },
   nay(k, b) { const s = planFor(k), set = pieces(s.ids); S.set.taste = L.taste(S.set.taste, set, s.occ, b.dataset.q, b.dataset.i); S.plans[k] = { no: [...(S.plans[k]?.no || []), L.baseKey(set)].slice(-12), who: S.plans[k]?.who }; save('plans', 'set'); close(); touch(); toast('Entendido. Aquí tienes otra propuesta.'); },
   untaste() { S.set.taste = null; save('set'); touch(); toast('Empiezo de cero con tus gustos.'); },
-  tab(v) { tab = v; render(); scrollTo(0, 0); },
+  inspgo(k) { insp.k = k; insp.fav = false; tab = 'insp'; render(); scrollTo(0, 0); }, inspfav(v) { insp.fav = !!v; render(); },
+  inspnew() { ideas(); render(); $('.subs')?.scrollIntoView({ block: 'center' }); },
+  insplike(n) {
+    const ids = insp.list[+n], f = favOf(ids);
+    if (f) S.favs = S.favs.filter(x => x !== f); else { S.favs.push({ id: 'l' + Date.now().toString(36), ids: [...ids], at: Date.now() }); S.set.taste = L.taste(S.set.taste, pieces(ids), 'casual', 'si'); save('set'); cache = null; }
+    save('favs'); render(); toast(f ? 'Quitado de favoritos.' : 'Guardado en favoritos.');
+  },
+  inspwear(n) { wearIdea(insp.list[+n]); }, favwear(v) { wearIdea(S.favs.find(f => f.id === v).ids); }, favsee(v) { favSheet(S.favs.find(f => f.id === v)); },
+  favoff(v) { S.favs = S.favs.filter(f => f.id !== v); save('favs'); close(); render(); toast('Quitado de favoritos.'); },
+  weark(k) {
+    const s = slots(sel).find(s => s.k === k) || { occ: dayOcc(sel) }, set = pieces(wearing); S.set.taste = L.taste(S.set.taste, set, s.occ, 'puesto');
+    S.plans[k] = { ids: wearing, ok: true, lk: 1, t: s.e?.title || '', occ: s.occ, who: S.plans[k]?.who || whoOf(s.e?.title, s.occ) }; save('plans', 'set');
+    const d = inspDay(); insp.k = ''; tab = 'hoy'; close(); touch(); scrollTo(0, 0); toast(`Apuntado para ${d}.`);
+  },
+  tab(v) { insp.k = ''; tab = v; render(); scrollTo(0, 0); },
   who(k) {
     const back = sheet.open, p = S.plans[k], who = p?.who || (p?.ok ? [] : planFor(k)?.who) || [];
     wp = { k, who: [...who], render: whoSheet, save() { S.plans[k] = { ...S.plans[k], who: wp.who }; save('plans'); cache = null; if (!back) render(); } }; whoSheet();
@@ -697,7 +742,7 @@ const A = {
   async sync() { const e = await sync(); touch(); toast(e || 'Calendario al día.'); },
   uncal() { S.set.cal = ''; S.set.calAt = 0; S.events = S.events.filter(e => e.src !== 'cal'); save('set', 'events'); close(); touch(); },
   async export() {
-    const { cal, ...set } = S.set, f = new File([JSON.stringify({ app: 'armario', v: 1, items: S.items, plans: S.plans, events: S.events, trips: S.trips, outfits: S.outfits, people: S.people, set })], `outfitster-${today()}.json`, { type: 'application/json' });
+    const { cal, ...set } = S.set, f = new File([JSON.stringify({ app: 'armario', v: 1, items: S.items, plans: S.plans, events: S.events, trips: S.trips, outfits: S.outfits, favs: S.favs, people: S.people, set })], `outfitster-${today()}.json`, { type: 'application/json' });
     try { if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: f.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } S.set.backupAt = Date.now(); save('set'); render(); }
     catch (e) { if (e.name !== 'AbortError') toast('No se ha podido guardar la copia.'); }
   }
@@ -725,8 +770,8 @@ document.addEventListener('change', async e => {
       const nums = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => Number.isFinite(v))), g = j.set?.taste; if (g && !S.set.taste?.n) S.set.taste = { i: nums(g.i), c: nums(g.c), p: nums(g.p), f: nums(g.f), n: +g.n || 0 };
       const dd = /^\d{4}-\d\d-\d\d$/, have = new Set(S.trips.map(t => t.id)); S.trips.push(...(j.trips || []).filter(t => !have.has(t.id) && dd.test(t.from) && dd.test(t.to) && Array.isArray(t.list) && Array.isArray(t.basics) && Array.isArray(t.days) && t.done && t.days.every(d => own(OCC, d.occ) && Array.isArray(d.ids) && (!d.date || dd.test(d.date)))));
       const c = j.set?.city; if (!S.set.city && c && Number.isFinite(c.lat) && Number.isFinite(c.lon)) S.set.city = { n: String(c.n), lat: c.lat, lon: c.lon };
-      for (const [k, f] of [['outfits', o => typeof o.n === 'string' && Array.isArray(o.ids) && o.ids.every(x => typeof x === 'string')], ['people', p => typeof p.n === 'string' && own(PCAT, p.cat)]]) { const ids = new Set(S[k].map(x => x.id)); S[k].push(...(j[k] || []).filter(x => typeof x?.id === 'string' && !ids.has(x.id) && f(x))); }
-      await save('plans', 'events', 'set', 'trips', 'outfits', 'people'); touch(); toast(it.length + ' prendas recuperadas.');
+      for (const [k, f] of [['outfits', o => typeof o.n === 'string' && Array.isArray(o.ids) && o.ids.every(x => typeof x === 'string')], ['favs', o => Array.isArray(o.ids) && o.ids.every(x => typeof x === 'string')], ['people', p => typeof p.n === 'string' && own(PCAT, p.cat)]]) { const ids = new Set(S[k].map(x => x.id)); S[k].push(...(j[k] || []).filter(x => typeof x?.id === 'string' && !ids.has(x.id) && f(x))); }
+      await save('plans', 'events', 'set', 'trips', 'outfits', 'favs', 'people'); touch(); toast(it.length + ' prendas recuperadas.');
     } catch { t.value = ''; toast('Ese archivo no es una copia de Outfitster.'); }
   }
 });
@@ -746,7 +791,7 @@ async function fresh() {
 (async () => {
   try {
     dbh = await openDB(); S.items = await tx('items', 'readonly', s => s.getAll());
-    for (const k of ['plans', 'events', 'set', 'wx', 'trips', 'outfits', 'people']) { const v = await tx('kv', 'readonly', s => s.get(k)); if (v) S[k] = k === 'set' ? { ...S.set, ...v } : v; }
+    for (const k of ['plans', 'events', 'set', 'wx', 'trips', 'outfits', 'favs', 'people']) { const v = await tx('kv', 'readonly', s => s.get(k)); if (v) S[k] = k === 'set' ? { ...S.set, ...v } : v; }
   } catch { toast('Este navegador no deja guardar datos. Los cambios se perderán al cerrar.'); }
   // Versiones anteriores guardaban ropa de ejemplo: fuera
   for (const i of S.items.filter(i => i.demo || !i.img)) await tx('items', 'readwrite', s => s.delete(i.id)).catch(() => {});

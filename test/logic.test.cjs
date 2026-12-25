@@ -81,6 +81,11 @@ for(const k in L.SUBS)A.equal(L.level(it(k,'negro'))===1.1,!!L.SUBS[k][4],k);A.e
 // Formalidad «Fiesta», distinta de «De gala»
 {const V=[it('vestido','rojo',{formal:5}),it('vestido','rojo',{formal:L.PARTY}),it('tacones','negro')],w=o=>L.looks(V,o,'calor')[0].ids;for(const o of ['gala','bodaNoche'])A(w(o).includes(V[0].id),o);for(const o of ['fiesta','discoteca','nochevieja','despedida'])A(w(o).includes(V[1].id),o);
 A.equal(L.defaults('fiesta','seda').formal,L.PARTY);for(const k in L.SUBS)if(!['fiesta','clutch'].includes(k))for(const m in L.MATS)A.notEqual(L.defaults(k,m).formal,L.PARTY,k);}
+// Inspiración: variada, completa y sin ropa de deporte mezclada
+{let z=7;const rnd=()=>(z=z*16807%2147483647)/2147483647,sub=l=>l.map(i=>W.find(y=>y.id==i)),shown=new Set(),keys=new Set();
+for(let j=0;j<6;j++)for(const t of ['frio','calor']){const r=L.inspire(W,t,4,TR,{},shown,rnd);A(r.length>=3,t+r.length);A.equal(new Set(r.map(l=>L.baseKey(sub(l)))).size,r.length);for(const l of r){const s=sub(l),c=s.map(L.cat);A.equal(new Set(c).size,c.length);A(c.includes('entero')||c.includes('arriba')&&c.includes('abajo'));A(!s.some(L.sport),s.map(i=>i.sub).join());keys.add(L.baseKey(s));shown.add(L.baseKey(s))}}
+console.log('inspiración: looks distintos',keys.size);A(keys.size>=8);A.deepEqual(L.inspire([],'frio'),[]);A.deepEqual(L.inspire([W[0]],'frio'),[]);A.equal(L.inspire([it('vestido','rojo')],'calor').length,1);
+const J=[it('americana','marino',{set:'s9'}),it('vestir','marino',{set:'s9'}),it('camisa','blanco'),it('vaquero','denim'),it('zapatos','negro')];for(let j=0;j<20;j++)for(const l of L.inspire(J,'templado',1,null,{},new Set(),rnd))A.equal(l.includes(J[1].id),l.includes(J[0].id));}
 // Corte, largo y escote
 A.deepEqual(L.cleanColors({sub:'falda',color:'rojo',styles:['boho'],fit:'vuelo',len:'medio',neck:'pico'}),{sub:'falda',color:'rojo',fit:'vuelo'});A.deepEqual(L.cleanColors({sub:'top',color:'rojo',neck:'halter',len:'corto'}),{sub:'top',color:'rojo',neck:'halter',len:'corto'});
 {const F=[it('jersey','gris',{fit:'ancho'}),it('jersey','gris',{fit:'ajustado'}),it('vaquero','negro',{fit:'ancho'}),it('botas','negro')];A(L.looks(F,'casual','frio')[0].ids.includes(F[1].id));

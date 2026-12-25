@@ -380,7 +380,7 @@ const L = (() => {
   // X.must: prenda que tiene que salir sí o sí
   // X: {rain: llueve, taste: gustos, seen: conjuntos ya llevados con la misma gente}
   function looks(items, occKey, temp, used = {}, want = 12, T = null, X = {}) {
-    const shift = X.taste?.f?.[occKey] || 0, o = shift ? { ...OCC[occKey], f: OCC[occKey].f + shift } : OCC[occKey], own2 = X.taste || X.seen, by = {}, tr = (T ? o.tr ?? 1 : 0);
+    const shift = X.taste?.f?.[occKey] || 0, O = X.occ || OCC[occKey], o = shift ? { ...O, f: O.f + shift } : O, own2 = X.taste || X.seen, by = {}, tr = (T ? o.tr ?? 1 : 0);
     // Qué lado de cada combinación de moda cumple cada prenda, calculado una sola vez
     const A = new Map(), B = new Map(); if (tr) for (const i of items) for (const [m, k] of [[A, 'a'], [B, 'b']]) m.set(i, T.combos.reduce((n, c, j) => is(i, c[k], true) ? n | 1 << j : n, 0));
     const duo = set => { let m = 0, v = 0; for (const x of set) if (A.get(x)) for (const y of set) if (x !== y) m |= A.get(x) & B.get(y); for (let j = 0; m; j++, m >>>= 1) if (m & 1) v += T.combos[j].v; return Math.min(v, 2) * tr; };
@@ -462,6 +462,24 @@ const L = (() => {
     if (a?.len === 'corto' && WIDE.includes(y)) s += .3; if (a?.len === 'largo' && ['rodilla', 'midi'].includes(b?.len)) s -= .5;
     if (e && volume(e) === 'ajustado' && (x === 'ancho' || g('entero') && volume(g('entero')) === 'ancho')) s -= .9; // una chaqueta ceñida no cabe sobre algo oversize
     return s;
+  }
+  // ---------- Inspiración: looks al azar que combinan, sin pensar en ninguna ocasión ----------
+  // Cada look nace de una prenda al azar y las demás se eligen para ir con ella. shown: los que ya se han enseñado
+  function inspire(items, temp, n = 4, T = null, X = {}, shown = new Set(), rand = Math.random) {
+    const body = items.filter(i => !i.wash && ['arriba', 'abajo', 'entero'].includes(cat(i))), now = l => l.filter(i => !i.sea || [...NOW[temp]].some(x => i.sea.includes(x)));
+    let seeds = body.filter(i => !sport(i)); if (now(seeds).length > 1) seeds = now(seeds); if (!seeds.length) seeds = body;
+    for (let j = seeds.length - 1; j > 0; j--) { const k = rand() * (j + 1) | 0; [seeds[j], seeds[k]] = [seeds[k], seeds[j]]; }
+    const out = [], extra = [], here = new Set();
+    for (const m of seeds) {
+      if (out.length >= n) break;
+      const occ = { f: m.formal, tr: .6, bri: 0, party: 0, sport: sport(m) ? 1 : 0 }, all = looks(items, '', temp, {}, 8, T, { ...X, must: m, occ }); if (!all.length) continue;
+      const key = l => baseKey(l.ids.map(id => items.find(i => i.id === id))), good = all.filter(l => l.s > all[0].s - 3.5), fresh = good.filter(l => !here.has(key(l)) && !shown.has(key(l)));
+      // Si la prenda es de un conjunto, primero sale el conjunto completo
+      let l = fresh.find(l => m.set && l.full.includes(m.set)) || fresh[rand() * fresh.length | 0];
+      const whole = l?.split.length && all.find(x => x.full.includes(l.split[0])); if (whole && !here.has(key(whole)) && !shown.has(key(whole))) l = whole;
+      if (l) { here.add(key(l)); out.push(l.ids); } else { const r = good[rand() * good.length | 0]; if (!here.has(key(r))) { here.add(key(r)); extra.push(r.ids); } }
+    }
+    return [...out, ...extra].slice(0, n); // si ya se han visto todos, se repiten
   }
   function pairs(set, o) {
     let s = 0, pat = 0; const hues = new Set(), twin = (i, n) => i.set && set.findIndex(x => x.set === i.set) < n; // la segunda pieza de un conjunto no cuenta como otro estampado
@@ -622,6 +640,6 @@ const L = (() => {
     }
     return out;
   }
-  return { sport, level, PARTY, mates, kits, kitsIn, FITS, LENS, NECKS, parts, SHINE, glow, holidays, TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
+  return { inspire, sport, level, PARTY, mates, kits, kitsIn, FITS, LENS, NECKS, parts, SHINE, glow, holidays, TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
 })();
 if (typeof module !== 'undefined') module.exports = L;

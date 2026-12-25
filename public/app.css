@@ -110,7 +110,7 @@ dialog h3{font:600 18px/1.2 Titulos,sans-serif;margin:24px 0 10px}
 .ev.one{display:block;width:100%;text-align:left}
 dialog .two,dialog select+fieldset,dialog select+label.l,dialog input+label.l,dialog .two+label.l,dialog fieldset+label.l{margin-top:18px}.note a{color:inherit}input[type=date]{-webkit-appearance:none;appearance:none;width:100%}
 .fld .sub{font-weight:650;margin-top:12px}.fld .note{margin:0}.fld b i+i{margin-left:-14px}.combo{margin-top:16px}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:18px;padding:5px;border-radius:27px;background:var(--soft)}.seg .chip{background:none}.seg [aria-pressed=true]{background:var(--sel)}
+.seg{display:grid;grid-template-columns:repeat(3,auto);gap:6px;margin-top:18px;padding:5px;border-radius:27px;background:var(--soft)}.seg .chip{background:none}.seg [aria-pressed=true]{background:var(--sel)}
 .fit>button{width:100%;min-height:44px;text-align:left;padding:4px 4px}.fit .stage{border-radius:26px}.fit .snap{padding:3px;border-radius:14px}.fit .snap .pic{border-radius:11px}
 .p-joyeria.k1{top:34%}.p-joyeria.k2{top:18%}.p-extra.k1{bottom:25%}.p-extra.k2{bottom:46%}
 .mk .stage{max-width:300px;margin:auto}.blank{display:grid;place-items:center;text-align:center;color:#8b4566;padding:30px}.four{grid-template-columns:repeat(4,1fr);margin-top:10px}.four [aria-pressed=true] .t{outline:4px solid var(--sel);outline-offset:2px}.minis>.t{display:block}
@@ -130,3 +130,4 @@ dialog .two,dialog select+fieldset,dialog select+label.l,dialog input+label.l,di
 @media (prefers-reduced-motion:reduce){#splash{animation:sp-fin 0s 9s forwards!important}.door{transform:scaleX(.16)}.fly{opacity:1;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(var(--s))}}
 .kithd{justify-content:space-between}.kithd .count{margin:0}.kit small{display:block;font-weight:400}
 #kit .minis+.minis{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.seg .chip{padding-inline:8px;white-space:nowrap}.subs{justify-content:center;margin-top:16px}.fav{display:inline-flex;align-items:center;justify-content:center;gap:8px}.fav svg{width:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.fav svg.on{fill:#d9164f;stroke:#d9164f}.subs~.hint{margin-top:10px}
