@@ -9,7 +9,7 @@ const today = () => L.iso(new Date());
 
 // ---------- Datos: todo en IndexedDB, dentro del teléfono ----------
 let dbh = null;
-const S = { items: [], drafts: [], plans: {}, events: [], trend: null, set: { lab: 'trabajo', fin: 'casual', temp: '', cal: '', calAt: 0, learned: {}, backupAt: 0 } };
+const S = { items: [], drafts: [], plans: {}, events: [], trend: null, wx: null, trips: [], set: { lab: 'trabajo', fin: 'casual', temp: '', cal: '', calAt: 0, learned: {}, backupAt: 0 } };
 const openDB = () => new Promise((ok, no) => { const r = indexedDB.open('armario', 1); r.onupgradeneeded = () => { r.result.createObjectStore('items', { keyPath: 'id' }); r.result.createObjectStore('kv'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const tx = (st, mode, f) => new Promise((ok, no) => { if (!dbh) return no(Error('sin almacenamiento')); const t = dbh.transaction(st, mode), r = f(t.objectStore(st)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); });
 const trouble = () => toast('No se ha podido guardar en este dispositivo. Revisa el espacio libre.');
@@ -89,10 +89,13 @@ function tone(im, out, box) {
 
 // ---------- Planes ----------
 let view = 'hoy', sel = today(), picks = null, q = '', F = { cat: [], sub: [], color: [], size: [], mat: [], sea: [], pat: [], sty: [], st: [] }, cache = null, booted = today();
-const temp = d => S.set.temp || (m => m >= 11 || m <= 3 ? 'frio' : m >= 6 && m <= 9 ? 'calor' : 'templado')(+d.slice(5, 7));
+const byId = id => S.items.find(i => i.id === id), pieces = ids => ids.map(byId).filter(Boolean);
+const tripOf = d => S.trips.find(t => d >= t.from && d <= t.to), tripDay = d => tripOf(d)?.days.find(x => x.date === d);
+const wxOf = d => tripOf(d) ? tripOf(d).wx?.[d] : S.wx?.days[d], hourOf = e => e?.time ? +e.time.slice(0, 2) : null;
+const temp = (d, hour = null) => S.set.temp || (wxOf(d) ? L.band(wxOf(d), hour) : tripDay(d)?.temp) || month(d), month = d => (m => m >= 11 || m <= 3 ? 'frio' : m >= 6 && m <= 9 ? 'calor' : 'templado')(+d.slice(5, 7));
 const occOf = e => e.occ !== undefined ? { occ: own(OCC, e.occ) ? e.occ : null, sure: true, alt: [] } : L.classify(e, S.set.learned);
 const evs = d => S.events.filter(e => e.date === d).sort((a, b) => a.time < b.time ? -1 : 1);
-const dayOcc = d => S.plans[d + '|occ'] || (L.day(d).getDay() % 6 ? S.set.lab : S.set.fin);
+const dayOcc = d => S.plans[d + '|occ'] || tripDay(d)?.occ || (L.day(d).getDay() % 6 ? S.set.lab : S.set.fin);
 function slots(d) {
   return [{ k: d + '|dia', occ: dayOcc(d), title: null }, ...evs(d).map(e => ({ k: d + '|' + e.id, e, ...occOf(e) }))];
 }
@@ -100,6 +103,11 @@ function slots(d) {
 const trend = () => S.trend && S.trend.fecha > L.add(today(), -210) ? S.trend : null;
 const touch = () => { cache = null; render(); };
 function usedOn(d, map) { const u = {}; for (const k in map) { const g = Math.abs(Math.round((L.day(k) - L.day(d)) / 864e5)); if (g && g < 8) for (const id of map[k]) u[id] = Math.max(u[id] || 0, 1 - (g - 1) / 8); } return u; }
+// Conjuntos que ya llevaste con alguien de esa lista: con el trabajo, en el último mes; con los demás, en cuatro meses
+function seenBy(who, d) {
+  const out = new Set(); if (who.length) for (const k in S.plans) { const p = S.plans[k], x = k.slice(0, 10); if (!p.ok || !p.who || x === d) continue; const g = Math.abs(L.day(x) - L.day(d)) / 864e5; if (p.who.some(w => who.includes(w) && g < (w === 'trabajo' ? 30 : 120))) out.add(L.baseKey(pieces(p.ids))); }
+  return out;
+}
 function plan(d) {
   if (cache?.[d]) return cache[d];
   cache = {}; const have = new Set(S.items.map(i => i.id)), worn = {}, note = (d, ids) => (worn[d] = worn[d] || []).push(...ids);
@@ -108,9 +116,15 @@ function plan(d) {
   const days = []; for (let x = start; x <= end && days.length < 14; x = L.add(x, 1)) days.push(x); if (!days.includes(d)) days.push(d);
   for (const x of days) cache[x] = slots(x).filter(s => s.occ).sort((a, b) => !a.e - !b.e).map(s => {
     const p = S.plans[s.k];
-    if (p?.ids && p.ids.every(i => have.has(i))) { if (!p.ok) note(x, p.ids); return { ...s, ids: p.ids, ok: p.ok }; }
-    const list = L.looks(S.items, s.occ, temp(x), { ...usedOn(x, worn), ...Object.fromEntries((worn[x] || []).map(i => [i, .7])) }, 12, trend()), n = list.length ? (p?.n || 0) % list.length : 0, ids = list[n]?.ids || [];
-    note(x, ids); return { ...s, ids, n, of: list.length };
+    if (p?.ids && p.ids.every(i => have.has(i))) { if (!p.ok) note(x, p.ids); return { ...s, who: p.who || L.people(s.e?.title || '', s.occ), ids: p.ids, ok: p.ok, like: p.like }; }
+    const tr = tripOf(x), td = tripDay(x), who = L.people(s.e?.title || '', s.occ);
+    if (!s.e && !p && td?.occ === s.occ && td.ids.length && td.ids.every(i => have.has(i))) { note(x, td.ids); return { ...s, who, ids: td.ids }; }
+    const X = { rain: !!wxOf(x) && L.rainy(wxOf(x)), taste: S.set.taste, seen: seenBy(who, x) }, used = { ...usedOn(x, worn), ...Object.fromEntries((worn[x] || []).map(i => [i, .7])) }, ask = li => L.looks(li, s.occ, temp(x, hourOf(s.e)), used, 12, trend(), X);
+    // De viaje, solo con lo que va en la maleta
+    let list = tr ? ask(S.items.filter(i => tr.list.includes(i.id))) : []; if (!list.length) list = ask(S.items);
+    if (p?.no) { const li = list.filter(l => !p.no.includes(L.baseKey(pieces(l.ids)))); if (li.length) list = li; }
+    const n = list.length ? (p?.n || 0) % list.length : 0, ids = list[n]?.ids || [];
+    note(x, ids); return { ...s, who, ids, n, of: list.length };
   });
   return cache[d];
 }
@@ -135,16 +149,21 @@ function lookHTML(s) {
   return `<section class="look"><div class="in"><div class="cap"><h2>${title}</h2><p>${esc(sub)}: ${o.why}. ${btn('pickocc', 'Cambiar', 'occ', s.k)}</p></div>${ask}
   ${s.ids.length ? board(s) + (w => w.length ? `<p class="hot"><b>Se lleva ahora:</b> ${esc(w.join(' y '))}.</p>` : '')(L.chic(s.ids.map(id => S.items.find(i => i.id === id)).filter(Boolean), trend(), s.occ)) : ''}
   ${g.hard.length ? `<p class="note">Para completar el conjunto falta ${g.hard.join(' y ')}. Añade fotos en Armario.</p>` : g.soft.length ? `<p class="note">Con lo que tienes, ${g.soft.join(' y ')} no ${g.soft.length > 1 ? 'llegan' : 'llega'} al nivel de este plan. Es lo más parecido que hay en tu armario.</p>` : ''}
-  ${s.ids.length ? `<div class="row acts">${s.ok ? btn('unok', 'Elegido. Deshacer', 'btn line', s.k) : btn('ok', 'Me lo pongo', 'btn pop', s.k) + btn('next', 'Otra propuesta', 'btn line', s.k)}</div>` : ''}</div></section>`;
+  ${s.ids.length ? `<div class="row acts">${s.ok ? btn('unok', 'Elegido. Deshacer', 'btn line', s.k) : btn('ok', 'Me lo pongo', 'btn pop', s.k) + btn('next', 'Otra propuesta', 'btn line', s.k)}</div>${s.ok ? '' : `<div class="row taste">${chip('like', s.k, 'Me gusta', s.like)}${chip('nope', s.k, 'No me lo pondría')}</div>`}` : ''}</div></section>`;
+}
+function wxLine(d) {
+  const w = wxOf(d), tr = tripOf(d), where = tr ? tr.dest : S.set.city?.n;
+  if (w) return `<p class="wx">${esc(where)}: de ${Math.round(w.min)}° a ${Math.round(w.max)}°${w.snow > 0 ? ', nieve' : L.rainy(w) ? ', lluvia probable' : ''}</p>`;
+  return S.set.city || framed || tr ? '' : `<p class="wx">${btn('city', 'Añadir el tiempo de tu ciudad', 'occ')}</p>`;
 }
 const V = {
   hoy() {
     const t = today(), days = [...Array(7)].map((_, i) => L.add(t, i));
     const wk = days.map(d => `<button type="button" data-a="day" data-v="${d}" aria-pressed="${d === sel}" class="${evs(d).some(e => occOf(e).occ) ? 'has' : ''}">${DF(d, { weekday: 'short' })}<b>${+d.slice(8)}</b></button>`).join('');
-    const head = `<header class="wk"><div class="in"><img class="logo" src="logo.svg" alt="Outfitster" width="60" height="60"><h1>${sel === t ? 'Hoy' : sel === L.add(t, 1) ? 'Mañana' : cap(DF(sel, { weekday: 'long' }))}</h1><p>${cap(DF(sel, { weekday: 'long', day: 'numeric', month: 'long' }))}</p><div class="week">${wk}</div></div></header>`;
+    const head = `<header class="wk"><div class="in"><img class="logo" src="logo.svg" alt="Outfitster" width="60" height="60"><h1>${sel === t ? 'Hoy' : sel === L.add(t, 1) ? 'Mañana' : cap(DF(sel, { weekday: 'long' }))}</h1><p>${cap(DF(sel, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>${wxLine(sel)}<div class="week">${wk}</div></div></header>`;
     if (!S.items.length) return head + (S.drafts.length ? pend() : empty());
     const P = plan(sel), main = P.filter(s => s.e), day = P.filter(s => !s.e), minor = slots(sel).filter(s => s.e && !s.occ);
-    return head + pend() + [...main, ...day].map(lookHTML).join('') + (minor.length ? `<div class="in">${minor.map(s => `<div class="minor"><span>${esc(s.e.title)}<small>${esc(s.e.time)} Sirve el conjunto del día.</small></span>${btn('pickocc', 'Pide otro', 'occ', s.k)}</div>`).join('')}</div>` : '');
+    return head + pend() + [...main, ...day].map(lookHTML).join('') + (minor.length ? `<div class="in">${minor.map(s => `<div class="minor"><span>${esc(s.e.title)}<small>${esc(s.e.time)} Sirve el conjunto del día.</small></span>${btn('pickocc', 'Pide otro', 'occ', s.k)}</div>`).join('')}</div>` : '') + `<div class="in"><div class="row more">${btn('hist', 'Historial', 'btn line')}${btn('trip', 'Preparar maleta', 'btn line')}</div></div>`;
   },
   armario() {
     const n = S.items.length, on = Object.values(F).flat().length;
@@ -159,16 +178,19 @@ const V = {
     const li = S.events.filter(e => e.date >= today()).sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1).slice(0, 60);
     return `<header><div class="in top"><div><h1>Agenda</h1><p>${S.set.cal ? (S.set.calAt ? 'Calendario actualizado el ' + new Date(S.set.calAt).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Calendario pendiente de leer') : 'Sin calendario conectado'}</p></div>${btn('newev', 'Añadir plan', 'btn pop')}</div></header><div class="in">
     ${S.set.cal ? `<div class="row" style="padding-top:16px">${btn('sync', 'Leer ahora', 'btn line')}${btn('cal', 'Cambiar enlace', 'x')}</div>` : `<div class="sec"><h2>Conecta tu calendario</h2><p>Google, Apple u Outlook. La app lee los planes y prepara la ropa para cada uno.</p>${btn('cal', 'Conectar calendario', 'btn')}</div>`}
+    ${S.trips.filter(t => t.to >= today()).sort((a, b) => a.from < b.from ? -1 : 1).map(t => `<button type="button" class="pend" data-a="tripsee" data-v="${esc(t.id)}"><span><b>Maleta: ${esc(t.dest)}</b><small>${DF(t.from, { day: 'numeric', month: 'short' })} a ${DF(t.to, { day: 'numeric', month: 'short' })}</small></span><em>Ver</em></button>`).join('')}
     ${li.length ? li.map(e => { const o = occOf(e); return `<button type="button" class="ev" data-a="ev" data-v="${esc(e.id)}"><time>${cap(DF(e.date, { weekday: 'short' }))}<b>${+e.date.slice(8)}</b>${DF(e.date, { month: 'short' })}</time><span>${esc(e.title)}<small>${esc([e.time, o.occ ? OCC[o.occ].n + (o.sure ? '' : ' (por confirmar)') : 'Sin ropa especial'].filter(Boolean).join(' · '))}</small></span></button>`; }).join('') : '<p class="note">No hay planes próximos. Prueba a escribir «Cena de Navidad de empresa el viernes a las 21:00».</p>'}</div>`;
   },
   ajustes() {
-    const T = { '': 'Según el mes', frio: 'Frío', templado: 'Templado', calor: 'Calor' };
+    const T = { '': S.set.city ? 'Según el tiempo' : 'Según el mes', frio: 'Frío', templado: 'Templado', calor: 'Calor' };
     return `<header><div class="in"><h1>Ajustes</h1><p>Tus fotos y datos se guardan solo en este dispositivo.</p></div></header><div class="in">
     <div class="sec"><h2>Tu día a día</h2><p>Qué sueles necesitar cuando no hay planes.</p><div class="two"><div><label class="l" for="s-lab">De lunes a viernes</label><select id="s-lab" data-s="lab">${opt(OCCN, S.set.lab)}</select></div><div><label class="l" for="s-fin">Fin de semana</label><select id="s-fin" data-s="fin">${opt(OCCN, S.set.fin)}</select></div></div><fieldset><legend>Temperatura</legend><div class="wrap">${Object.entries(T).map(([k, n]) => btn('temp', n, 'chip', k).replace('>', ` aria-pressed="${S.set.temp === k}">`)).join('')}</div></fieldset></div>
+    <div class="sec"><h2>El tiempo</h2><p>${S.set.city ? `Previsión de ${esc(S.set.city.n)}${S.wx ? ', actualizada el ' + new Date(S.wx.at).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ', pendiente de leer'}.` : 'Dime tu ciudad y las propuestas tendrán en cuenta la temperatura y la lluvia.'}</p><div class="row">${btn('city', S.set.city ? 'Cambiar ciudad' : 'Elegir ciudad', 'btn')}${S.set.city ? btn('uncity', 'Quitar', 'btn line') : ''}</div></div>
+    <div class="sec"><h2>Tus gustos</h2><p>${S.set.taste?.n ? `He aprendido de ${S.set.taste.n === 1 ? '1 respuesta tuya' : S.set.taste.n + ' respuestas tuyas'}. Se guarda solo en este móvil.` : 'Marca «Me gusta» o «No me lo pondría» en las propuestas y acertaré cada vez más.'}</p>${S.set.taste?.n ? btn('untaste', 'Olvidar mis gustos', 'btn line') : ''}</div>
     <div class="sec"><h2>Copia de seguridad</h2><p>${S.set.backupAt ? 'Última copia: ' + new Date(S.set.backupAt).toLocaleDateString('es') + '.' : 'Aún no has hecho ninguna.'} Si borras la app del iPhone se borra tu armario, así que guarda una copia en Archivos de vez en cuando.${S.drafts.length ? ' Lo que está por confirmar no entra en la copia.' : ''}</p><div class="row">${framed ? '' : btn('export', 'Guardar copia', 'btn')}${btn('import', 'Recuperar copia', 'btn line')}</div></div>
     ${(n => n ? `<div class="sec"><h2>Fondo blanco</h2><p>${n === 1 ? 'Hay 1 prenda' : `Hay ${n} prendas`} con la foto antigua. Puedes volver a la original desde la ficha de cada una.</p>${btn('whiteall', 'Poner fondo blanco', 'btn')}</div>` : '')(S.items.filter(i => !i.wb).length)}
     ${(t => t ? `<div class="sec"><h2>Lo que se lleva ahora</h2><p>${esc(t.temporada)}. Revisado el ${DF(t.fecha, { day: 'numeric', month: 'long', year: 'numeric' })}. Las propuestas lo tienen en cuenta.</p><ul class="tr">${t.resumen.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Fuentes: ${t.fuentes.map(f => `<a href="${esc(f.u)}" target="_blank" rel="noopener noreferrer">${esc(f.n)}</a>`).join(', ')}.</p></div>` : '')(trend())}
-    <p class="note" style="padding-bottom:20px">Outfitster 1.6. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
+    <p class="note" style="padding-bottom:20px">Outfitster 1.7. Tiempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
   }
 };
 const empty = () => `<div class="in empty"><img src="logo.svg" alt="" width="150" height="150"><h2>Tu armario está vacío</h2><p>Haz una foto a cada prenda, extendida sobre un fondo liso. Outfitster reconoce qué es y tú solo lo confirmas. También bolsos, joyas y complementos.</p>${btn('add', 'Añadir la primera', 'btn pop')}</div>`;
@@ -214,6 +236,7 @@ function editor() {
     ['pat', 'Estampado', PATS[i.pat], () => press('epat', PATS, i.pat)], ['sty', 'Estilo', STY[sty(i)], () => press('eform', STY, sty(i))], ['warm', 'Abrigo', WARMN[i.warm], () => press('ewarm', WARMN, i.warm)]);
   show(ed.isNew ? 'Revisa la prenda' : esc(label(i)), `${shot(i)}
   <div class="row mid">${btn('cut', i.cut ? 'Usar foto original' : 'Poner fondo blanco', 'btn line')}${ed.isNew ? '' : chip('eflag', 'fav', 'Favorita', i.fav) + chip('eflag', 'wash', 'Lavando', i.wash)}</div>
+  ${ed.isNew ? '' : (u => `<p class="hint">${u ? `Te la has puesto ${u.n === 1 ? 'una vez' : u.n + ' veces'}. La última, el ${DF(u.last, { day: 'numeric', month: 'long' })}.` : 'Aún no has apuntado que te la hayas puesto.'}</p>`)(uses()[i.id])}
   ${ed.isNew ? `<p class="hint">${rev.done + S.drafts.length > 1 ? `<b>${rev.done + 1} de ${rev.done + S.drafts.length}.</b> ` : ''}${ed.fail ? 'No he podido analizar la foto. Elige tú los datos.' : 'He rellenado esto a partir de la foto. Toca lo que no cuadre para cambiarlo.'}</p>` : ''}
   <div class="rows">${R.map(([k, n, v, o]) => { const op = ed.open === k; return `<div class="fld"><button type="button" data-a="eopen" data-v="${k}" aria-expanded="${op}"><span>${n}</span><b id="v-${k}">${v || (k === 'size' ? 'Añadir' : 'Elegir')}</b>${cf[k] < ({ mat: .5, pat: .5 }[k] || .6) ? '<em>Compruébalo</em>' : ''}</button>${op ? `<div class="wrap">${o()}</div>` : ''}</div>`; }).join('')}</div>
   ${i.sub ? `<label class="l" for="e-name" style="margin-top:18px">Nombre, si quieres</label><input type="text" id="e-name" maxlength="50" autocomplete="off" value="${esc(i.name || '')}">` : ''}
@@ -311,6 +334,53 @@ const calSheet = () => show('Conectar calendario', `<label class="l" for="c-url"
 const evSheet = e => show(e ? 'Plan' : 'Nuevo plan', e ? `<h3>${esc(e.title)}</h3><p class="note" style="margin:4px 0 0">${esc([cap(DF(e.date, { weekday: 'long', day: 'numeric', month: 'long' })), e.time, e.place].filter(Boolean).join(' · '))}</p><fieldset><label class="l" for="v-occ">Tipo de plan</label><select id="v-occ" data-ev="${esc(e.id)}"><option value="">Sin ropa especial</option>${opt(OCCN, occOf(e).occ)}</select></fieldset><p class="note">La próxima vez que aparezca un plan con este nombre, usará el mismo tipo.</p>${e.src === 'mano' ? `<div class="foot row">${btn('evdel', 'Eliminar plan', 'btn line', e.id)}</div>` : ''}`
   : `<label class="l" for="n-txt">Escríbelo como lo dirías</label><textarea id="n-txt" placeholder="Cena de Navidad de empresa el viernes a las 21:00"></textarea><p class="note" id="n-msg" role="status">Incluye la fecha. Puedes poner varios planes, uno por línea.</p><div class="foot row">${btn('nsave', 'Añadir', 'btn')}</div>`);
 
+// ---------- El tiempo: Open-Meteo, solo con la zona aproximada (0,1 grados, unos 10 km) ----------
+const net = async u => { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(u, { signal: c.signal, referrerPolicy: 'no-referrer', credentials: 'omit' }); if (!r.ok) throw Error('red'); return await r.json(); } finally { clearTimeout(t); } };
+const places = async q => ((await net(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=es`)).results || []).map(x => ({ n: x.name, more: [x.admin1, x.country].filter(Boolean).join(', '), lat: Math.round(x.latitude * 10) / 10, lon: Math.round(x.longitude * 10) / 10 }));
+async function forecast({ lat, lon }) {
+  const d = (await net(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_sum,precipitation_probability_max,snowfall_sum&timezone=auto&forecast_days=16`)).daily, out = {};
+  d.time.forEach((t, i) => { const v = k => d[k]?.[i]; if (!/^\d{4}-\d\d-\d\d$/.test(t) || typeof v('temperature_2m_max') !== 'number' || typeof v('temperature_2m_min') !== 'number') return; const max = v('temperature_2m_max'), min = v('temperature_2m_min'); out[t] = { max, min, amax: v('apparent_temperature_max') ?? max, amin: v('apparent_temperature_min') ?? min, mm: +v('precipitation_sum') || 0, prob: +(v('precipitation_probability_max') ?? 100), snow: +v('snowfall_sum') || 0 }; });
+  return out;
+}
+let wxTry = 0;
+async function weather(force) {
+  const c = S.set.city; if (!c || framed || !force && (S.wx && Date.now() - S.wx.at < 108e5 || Date.now() - wxTry < 6e5)) return true; wxTry = Date.now();
+  try { const days = await forecast(c); if (S.set.city !== c) return true; S.wx = { at: Date.now(), days }; save('wx'); cache = null; if (!sheet.open) render(); return true; } catch { return false; }
+}
+let found6 = [];
+const citySheet = () => show('Tu ciudad', `<label class="l" for="w-q">Ciudad o pueblo</label><div class="find"><input type="search" id="w-q" autocomplete="off" value="">${btn('cityfind', 'Buscar', 'btn')}</div><div id="w-r" role="status"></div><p class="note">La previsión es de Open-Meteo, un servicio gratuito. Recibe el nombre que buscas y la zona aproximada de tu ciudad, además de tu dirección IP como cualquier web. No recibe nada de tu armario ni de tu agenda.</p>`);
+
+// ---------- Historial ----------
+const log = () => Object.keys(S.plans).filter(k => S.plans[k].ok && k.slice(0, 10) <= today()).map(k => ({ k, d: k.slice(0, 10), ...S.plans[k] })).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+const uses = () => { const u = {}; for (const e of log()) for (const id of new Set(e.ids)) { const x = u[id] ||= { n: 0, last: e.d, days: {} }; if (!x.days[e.d]) { x.days[e.d] = 1; x.n++; } } return u; };
+const mini = (li, f) => `<div class="minis">${li.map(i => `<button type="button" data-a="edit" data-v="${esc(i.id)}" aria-label="${esc(label(i))}"><span class="t">${pic(i)}</span>${f ? `<small>${f(i)}</small>` : ''}</button>`).join('')}</div>`;
+function histSheet() {
+  const H = log(), u = uses(), top = S.items.filter(i => u[i.id]).sort((a, b) => u[b.id].n - u[a.id].n).slice(0, 5), limit = L.add(today(), -60), month = L.add(today(), -30);
+  const idle = S.items.filter(i => u[i.id] ? u[i.id].last < limit : L.iso(new Date(i.at || 0)) < month).sort((a, b) => (u[a.id]?.last || '') < (u[b.id]?.last || '') ? -1 : 1);
+  const NAME = { trabajo: 'el trabajo', familia: 'la familia', amigos: 'amigos' };
+  show('Historial', H.length ? `${top.length ? `<h3>Lo que más te pones</h3>${mini(top, i => u[i.id].n === 1 ? '1 vez' : u[i.id].n + ' veces')}` : ''}
+  ${idle.length ? `<h3>Hace tiempo que no te pones</h3><p class="note">Más de dos meses sin usar, o más de un mes en el armario sin estrenar.</p>${mini(idle.slice(0, 10), i => u[i.id] ? DF(u[i.id].last, { day: 'numeric', month: 'short' }) : 'Sin usar')}` : ''}
+  <h3>Conjuntos</h3>${H.slice(0, 60).map(e => `<div class="day"><p><b>${cap(DF(e.d, { weekday: 'long', day: 'numeric', month: 'long' }))}</b><small>${esc([e.t || (own(OCC, e.occ) ? OCC[e.occ].n : ''), e.who?.length && e.occ !== 'trabajo' ? 'con ' + e.who.map(w => NAME[w] || w).join(' y ') : ''].filter(Boolean).join(', '))}</small></p>${mini(pieces(e.ids))}${btn('unlog', 'Quitar', 'occ', e.k)}</div>`).join('')}`
+    : '<p>Todavía no hay nada. Cuando una propuesta te sirva, pulsa «Me lo pongo» y quedará apuntada aquí. Así no repito conjunto con la misma gente y verás qué prendas no usas.</p>');
+}
+
+// ---------- Maleta ----------
+const PLANS = ['trabajo', 'cenaElegante', 'cenaAmigos', 'playa', 'aireLibre', 'deporte', 'concierto', 'opera', 'bodaDia', 'bodaNoche', 'nochevieja', 'discoteca'];
+const tripForm = () => show('Preparar maleta', `<label class="l" for="t-dest">¿Adónde vas?</label><input type="text" id="t-dest" autocomplete="off" maxlength="60" placeholder="Lisboa">
+  <div class="two"><div><label class="l" for="t-from">Salida</label><input type="date" id="t-from" min="${today()}" value="${L.add(today(), 1)}"></div><div><label class="l" for="t-to">Vuelta</label><input type="date" id="t-to" min="${today()}" value="${L.add(today(), 3)}"></div></div>
+  <label class="l" for="t-occ">Los días normales</label><select id="t-occ">${opt(OCCN, 'casual')}</select>
+  <fieldset><legend>¿Algún plan más?</legend><div class="wrap">${PLANS.map(k => chip('tplan', k, OCC[k].n)).join('')}</div></fieldset>
+  <label class="l" for="t-temp">Temperatura</label><select id="t-temp"><option value="">Según la previsión</option><option value="frio">Frío</option><option value="templado">Templado</option><option value="calor">Calor</option></select>
+  <p class="note" id="t-msg" role="status">Los planes de tu agenda en esas fechas se añaden solos. El destino se busca en Open-Meteo para saber el tiempo, que llega hasta 16 días.</p><div class="foot row">${btn('tripmake', 'Preparar', 'btn')}</div>`);
+function tripSheet(t) {
+  const top = sheet.open ? sheet.scrollTop : 0, all = [...t.list.filter(byId), ...t.basics], n = all.filter(x => t.done[x]).length, TN = { frio: 'frío', templado: 'templado', calor: 'calor' };
+  const row = (k, name, img = '') => `<label class="ck"><input type="checkbox" data-trip="${esc(t.id)}" data-k="${esc(k)}"${t.done[k] ? ' checked' : ''}>${img}<span>${name}</span></label>`;
+  show('Maleta: ' + esc(t.dest), `<p class="note" style="margin-top:0">${cap(DF(t.from, { day: 'numeric', month: 'long' }))} a ${DF(t.to, { day: 'numeric', month: 'long' })}. ${esc(t.note)} <span id="t-n">${n} de ${all.length} en la maleta.</span></p>
+  <h3>Qué llevar</h3>${pieces(t.list).map(i => row(i.id, `${esc(label(i))}<small>${esc(desc(i))}</small>`, `<span class="t">${pic(i)}</span>`)).join('')}${t.basics.map(b => row(b, esc(b))).join('')}
+  <h3>Qué ponerte</h3>${t.days.map(d => `<div class="day"><p><b>${d.date ? cap(DF(d.date, { weekday: 'long', day: 'numeric' })) : 'Para el plan'}</b><small>${esc(d.title || OCC[d.occ].n)}, ${TN[d.temp]}${d.rain ? ', lluvia' : ''}</small></p>${d.ids.length ? mini(pieces(d.ids)) : '<p class="note">Faltan prendas para este plan.</p>'}</div>`).join('')}
+  <div class="foot row">${btn('tripdel', 'Eliminar maleta', 'btn line', t.id)}${btn('close', 'Listo', 'btn')}</div>`); sheet.scrollTop = top;
+}
+
 // ---------- Acciones ----------
 const planFor = k => plan(k.slice(0, 10)).find(s => s.k === k);
 const learn = (e, occ) => { e.occ = occ; S.set.learned[L.norm(e.title).trim()] = occ; delete S.plans[e.date + '|' + e.id]; save('events', 'set', 'plans'); };
@@ -320,14 +390,51 @@ const A = {
   gallery() { $('#file').click(); }, camera() { $('#cam').click(); },
   pending() { rev.done = 0; rev.later.clear(); if (left() && !job.busy) analyse(); if (S.drafts.some(d => d.done)) review(); else batchSheet(true); }, review() { review(); }, retry() { analyse(); batchSheet(true); },
   async drop() { const id = ed.i.id; try { await tx('items', 'readwrite', s => s.delete(id)); } catch { return trouble(); } S.drafts = S.drafts.filter(d => d.id !== id); ed = null; review(); }, icsfile() { $('#ics').click(); }, import() { $('#backup').click(); },
-  next(k) { const s = planFor(k); S.plans[k] = { n: s.n === undefined ? 1 : s.n + 1 }; if (s.of === 1) toast('Con estas prendas solo sale un conjunto.'); save('plans'); touch(); },
-  ok(k) { S.plans[k] = { ids: planFor(k).ids, ok: true }; save('plans'); touch(); toast('Apuntado. No lo repetiré en unos días.'); },
-  unok(k) { S.plans[k] = { ids: S.plans[k].ids }; save('plans'); touch(); },
+  next(k) { const s = planFor(k); S.plans[k] = { n: s.n === undefined ? 1 : s.n + 1, no: S.plans[k]?.no }; if (s.of === 1) toast('Con estas prendas solo sale un conjunto.'); save('plans'); touch(); },
+  ok(k) {
+    const s = planFor(k); if (!S.plans[k]?.lk) S.set.taste = L.taste(S.set.taste, pieces(s.ids), s.occ, 'puesto');
+    S.plans[k] = { ids: s.ids, ok: true, lk: 1, like: s.like, t: s.e?.title || '', occ: s.occ, who: s.who || [] }; save('plans', 'set'); touch(); toast('Apuntado en tu historial. No lo repetiré en unos días.');
+  },
+  like(k) { const s = planFor(k); if (s.like) return; S.set.taste = L.taste(S.set.taste, pieces(s.ids), s.occ, 'si'); S.plans[k] = { ...S.plans[k], ids: s.ids, like: 1 }; save('plans', 'set'); touch(); toast('Anotado. Te propondré más conjuntos así.'); },
+  nope(k) {
+    const s = planFor(k), w = (q, t) => `<button type="button" class="btn line" data-a="nay" data-v="${esc(k)}" data-q="${q}">${t}</button>`;
+    show('¿Qué no te convence?', `<div class="ways">${w('color', 'Los colores juntos')}${w('mucho', 'Es demasiado arreglado')}${w('poco', 'Es demasiado informal')}${w('no', 'El conjunto en general')}</div><h3>O una prenda en concreto</h3><div class="minis">${pieces(s.ids).map(i => `<button type="button" data-a="nay" data-v="${esc(k)}" data-q="prenda" data-i="${esc(i.id)}" aria-label="${esc(label(i))}"><span class="t">${pic(i)}</span></button>`).join('')}</div>`);
+  },
+  nay(k, b) { const s = planFor(k), set = pieces(s.ids); S.set.taste = L.taste(S.set.taste, set, s.occ, b.dataset.q, b.dataset.i); S.plans[k] = { no: [...(S.plans[k]?.no || []), L.baseKey(set)].slice(-12) }; save('plans', 'set'); close(); touch(); toast('Entendido. Aquí tienes otra propuesta.'); },
+  untaste() { S.set.taste = null; save('set'); touch(); toast('Empiezo de cero con tus gustos.'); },
+  hist() { histSheet(); }, unlog(k) { S.plans[k] = { ids: S.plans[k].ids }; save('plans'); cache = null; render(); histSheet(); },
+  city() { citySheet(); $('#w-q').focus(); },
+  async cityfind(_, b) {
+    const v = $('#w-q').value.trim(), r = $('#w-r'); if (v.length < 2) return; b.disabled = true; r.innerHTML = '<p class="note">Buscando…</p>';
+    try { found6 = await places(v); r.innerHTML = found6.length ? found6.map((c, i) => btn('cityset', `<b>${esc(c.n)}</b><small>${esc(c.more)}</small>`, 'ev one', String(i))).join('') : '<p class="note">No la encuentro. Prueba con otra forma de escribirla.</p>'; } catch { r.innerHTML = `<p class="note">${framed ? 'El tiempo funciona en la app instalada, no en esta vista previa.' : 'Sin conexión con el servicio del tiempo. Vuelve a intentarlo.'}</p>`; }
+    b.disabled = false;
+  },
+  async cityset(v) { const { more, ...c } = found6[+v]; S.set.city = c; S.set.temp = ''; S.wx = null; save('set', 'wx'); close(); touch(); toast(await weather(true) ? `Ya tengo en cuenta el tiempo de ${c.n}.` : 'Ciudad guardada. Leeré la previsión cuando haya conexión.'); },
+  uncity() { S.set.city = null; S.wx = null; save('set', 'wx'); touch(); },
+  trip() { if (!S.items.length) return toast('Añade antes algunas prendas.'); tripForm(); }, tripsee(v) { tripSheet(S.trips.find(t => t.id === v)); }, tplan(_, b) { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); },
+  tripdel(v) { S.trips = S.trips.filter(t => t.id !== v); save('trips'); close(); touch(); toast('Maleta eliminada.'); },
+  async tripmake(_, b) {
+    const dest = $('#t-dest').value.trim(), from = $('#t-from').value, to = $('#t-to').value, manual = $('#t-temp').value, occ = $('#t-occ').value, m = $('#t-msg');
+    const extra = [...sheet.querySelectorAll('[data-a=tplan][aria-pressed=true]')].map(x => x.dataset.v);
+    if (!dest) return m.textContent = 'Escribe primero el destino.'; if (!from || !to || to < from) return m.textContent = 'La vuelta tiene que ser igual o posterior a la salida.'; if (to > L.add(from, 20)) return m.textContent = 'Preparo maletas de hasta 21 días.';
+    b.disabled = true; m.textContent = 'Preparando la maleta…'; let wx = {}, name = dest, note = '';
+    try { const c = (await places(dest))[0]; if (c) { name = c.n; note = `Previsión de ${c.n}, ${c.more}.`; wx = await forecast(c); } else note = 'No encuentro ese destino, así que uso la temperatura habitual del mes.'; } catch { note = 'Sin previsión del tiempo: uso la temperatura habitual del mes.'; wx = {}; }
+    const dates = []; for (let d = from; d <= to; d = L.add(d, 1)) dates.push(d);
+    const got = dates.filter(d => wx[d]); if (Object.keys(wx).length && !got.length) note = 'Aún no hay previsión para esas fechas: uso la temperatura habitual del mes.'; else if (got.length && got.length < dates.length) note += ' Solo cubre los primeros días.'; if (manual) note = 'Temperatura elegida por ti.';
+    const T = (d, h) => manual || (wx[d] ? L.band(wx[d], h) : got.length ? L.band(wx[got[got.length - 1]], h) : month(d)), day = (d, o, more = {}) => ({ date: d, occ: o, temp: T(d, more.h ?? null), rain: !!wx[d] && L.rainy(wx[d]), ...more });
+    const days = dates.map((d, i) => day(d, dates.length > 1 && (!i || i === dates.length - 1) ? 'viaje' : occ));
+    for (const d of dates) for (const e of evs(d)) { const o = occOf(e).occ; if (o && o !== 'viaje') days.push({ ...day(d, o, { h: hourOf(e) }), date: '', title: e.title }); }
+    for (const o of extra) days.push({ ...day(dates[dates.length >> 1], o), date: '' });
+    const k = L.pack(S.items.filter(i => !i.wash), days, trend(), { taste: S.set.taste });
+    const t = { id: 'v' + Date.now().toString(36), dest: name, from, to, note, wx: manual ? {} : Object.fromEntries(got.map(d => [d, wx[d]])), ...k, done: {} };
+    S.trips = S.trips.filter(x => x.to >= L.add(today(), -60)).concat(t); save('trips'); cache = null; render(); if (sheet.open) { sheet.scrollTop = 0; tripSheet(t); sheet.scrollTop = 0; }
+  },
+  unok(k) { S.plans[k] = { ids: S.plans[k].ids, lk: 1, like: S.plans[k].like }; save('plans'); touch(); },
   swap(k, b) {
     const i = S.items.find(x => x.id === b.dataset.i), c = L.cat(i), li = S.items.filter(x => L.cat(x) === c && !x.wash && x.id !== i.id);
     show('Cambiar por', `${li.length ? `<div class="grid" style="margin:0">${li.map(x => `<button type="button" class="g" data-a="swapto" data-v="${esc(k)}" data-i="${esc(i.id)}" data-j="${esc(x.id)}"><span class="t" style="--c:${COLORS[x.color][1]}">${pic(x)}</span><b>${esc(label(x))}</b><small>${esc(desc(x))}</small></button>`).join('')}</div>` : '<p>No tienes otra opción de este tipo.</p>'}${['encima', 'extra', 'bolsos', 'joyeria'].includes(c) ? `<div class="foot row"><button type="button" class="btn line" data-a="swapto" data-v="${esc(k)}" data-i="${esc(i.id)}" data-j="">Quitar del conjunto</button></div>` : ''}`);
   },
-  swapto(k, b) { S.plans[k] = { ids: planFor(k).ids.map(x => x === b.dataset.i ? b.dataset.j : x).filter(Boolean), ok: S.plans[k]?.ok }; save('plans'); close(); touch(); },
+  swapto(k, b) { S.plans[k] = { ...S.plans[k], like: 0, ids: planFor(k).ids.map(x => x === b.dataset.i ? b.dataset.j : x).filter(Boolean) }; save('plans'); close(); touch(); },
   occ(v) { const [id, o] = v.split('|'); learn(S.events.find(e => e.id === id), o); touch(); },
   pickocc(k) { const e = S.events.find(e => k.endsWith('|' + e.id)); if (e) return evSheet(e); const d = k.slice(0, 10); show('Plan del día', `<label class="l" for="d-occ">¿Para qué te vistes?</label><select id="d-occ" data-day="${d}">${opt(OCCN, dayOcc(d))}</select>`); },
   temp(v) { S.set.temp = v; save('set'); touch(); },
@@ -375,15 +482,17 @@ const A = {
   async sync() { const e = await sync(); touch(); toast(e || 'Calendario al día.'); },
   uncal() { S.set.cal = ''; S.set.calAt = 0; S.events = S.events.filter(e => e.src !== 'cal'); save('set', 'events'); close(); touch(); },
   async export() {
-    const { cal, ...set } = S.set, f = new File([JSON.stringify({ app: 'armario', v: 1, items: S.items, plans: S.plans, events: S.events, set })], `outfitster-${today()}.json`, { type: 'application/json' });
+    const { cal, ...set } = S.set, f = new File([JSON.stringify({ app: 'armario', v: 1, items: S.items, plans: S.plans, events: S.events, trips: S.trips, set })], `outfitster-${today()}.json`, { type: 'application/json' });
     try { if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: f.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } S.set.backupAt = Date.now(); save('set'); render(); }
     catch (e) { if (e.name !== 'AbortError') toast('No se ha podido guardar la copia.'); }
   }
 };
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'w-q') { e.preventDefault(); A.cityfind('', $('[data-a=cityfind]')); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && own(A, b.dataset.a)) A[b.dataset.a](b.dataset.v, b); });
 document.addEventListener('input', e => { if (e.target.id === 'e-name') ed.i.name = e.target.value.trim(); if (e.target.id === 'e-size') { ed.i.size = L.cleanSize(e.target.value); $('#v-size').textContent = ed.i.size || 'Añadir'; } if (e.target.id === 'q') { q = e.target.value; $('#grid').innerHTML = grid(); } });
 document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.dataset.trip) { const tr = S.trips.find(x => x.id === t.dataset.trip); tr.done[t.dataset.k] = t.checked; save('trips'); const all = [...tr.list.filter(byId), ...tr.basics]; $('#t-n').textContent = `${all.filter(x => tr.done[x]).length} de ${all.length} en la maleta.`; }
   if (t.dataset.s) { S.set[t.dataset.s] = t.value; save('set'); touch(); }
   if (t.dataset.ev) { learn(S.events.find(x => x.id === t.dataset.ev), t.value); close(); touch(); }
   if (t.dataset.day) { S.plans[t.dataset.day + '|occ'] = t.value; delete S.plans[t.dataset.day + '|dia']; save('plans'); close(); touch(); }
@@ -396,7 +505,10 @@ document.addEventListener('change', async e => {
       const it = j.items.filter(i => typeof i.id === 'string' && own(SUBS, i.sub) && own(COLORS, i.color) && okImg(i.img)).map(i => ({ ...i, sea: /^[pvoi]{1,4}$/.test(i.sea) ? i.sea : SUBS[i.sub][5], size: L.cleanSize(i.size), formal: +i.formal || 3, warm: +i.warm || 2, img: okImg(i.img), cut: okImg(i.cut), auto: okImg(i.auto) }));
       for (const i of it) { await putItem(i); const n = S.items.findIndex(x => x.id === i.id); n < 0 ? S.items.push(i) : S.items[n] = i; }
       Object.assign(S.plans, j.plans); const ids = new Set(S.events.map(e => e.id)); S.events.push(...j.events.filter(e => !ids.has(e.id) && /^\d{4}-\d\d-\d\d$/.test(e.date))); Object.assign(S.set.learned, j.set?.learned);
-      await save('plans', 'events', 'set'); touch(); toast(it.length + ' prendas recuperadas.');
+      const nums = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => Number.isFinite(v))), g = j.set?.taste; if (g && !S.set.taste?.n) S.set.taste = { i: nums(g.i), c: nums(g.c), p: nums(g.p), f: nums(g.f), n: +g.n || 0 };
+      const dd = /^\d{4}-\d\d-\d\d$/, have = new Set(S.trips.map(t => t.id)); S.trips.push(...(j.trips || []).filter(t => !have.has(t.id) && dd.test(t.from) && dd.test(t.to) && Array.isArray(t.list) && Array.isArray(t.basics) && Array.isArray(t.days) && t.done && t.days.every(d => own(OCC, d.occ) && Array.isArray(d.ids) && (!d.date || dd.test(d.date)))));
+      const c = j.set?.city; if (!S.set.city && c && Number.isFinite(c.lat) && Number.isFinite(c.lon)) S.set.city = { n: String(c.n), lat: c.lat, lon: c.lon };
+      await save('plans', 'events', 'set', 'trips'); touch(); toast(it.length + ' prendas recuperadas.');
     } catch { t.value = ''; toast('Ese archivo no es una copia de Outfitster.'); }
   }
 });
@@ -409,13 +521,14 @@ async function fresh() {
   if (document.visibilityState !== 'visible') return;
   if (booted !== today()) { booted = today(); sel = booted; cache = null; if (!sheet.open) render(); }
   if (framed) return;
+  weather();
   if (S.set.cal && Date.now() - (S.set.calTry || 0) > 9e5) { const e = await sync(); if (!e) { cache = null; if (!sheet.open) render(); } }
   try { const v = (await (await fetch('version.json', { cache: 'no-store' })).json()).v; if (ver === null) ver = v; else if (v !== ver && !sheet.open) location.reload(); } catch {}
 }
 (async () => {
   try {
     dbh = await openDB(); S.items = await tx('items', 'readonly', s => s.getAll());
-    for (const k of ['plans', 'events', 'set']) { const v = await tx('kv', 'readonly', s => s.get(k)); if (v) S[k] = k === 'set' ? { ...S.set, ...v } : v; }
+    for (const k of ['plans', 'events', 'set', 'wx', 'trips']) { const v = await tx('kv', 'readonly', s => s.get(k)); if (v) S[k] = k === 'set' ? { ...S.set, ...v } : v; }
   } catch { toast('Este navegador no deja guardar datos. Los cambios se perderán al cerrar.'); }
   // Versiones anteriores guardaban ropa de ejemplo: fuera
   for (const i of S.items.filter(i => i.demo || !i.img)) await tx('items', 'readwrite', s => s.delete(i.id)).catch(() => {});

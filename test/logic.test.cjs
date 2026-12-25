@@ -38,5 +38,17 @@ const V=[it('vestido','blanco',{formal:4.7}),it('vestido','azul',{formal:4}),it(
 for(const o of Object.keys(L.OCC)){const r=L.looks(W,o,'frio',{},12,TR);console.log(o.padEnd(14),nm(r[0]),'|',L.chic(r[0].ids.map(i=>W.find(y=>y.id==i)),TR,o).join(' y '));A(r.length)}
 for(const o in L.OCC)for(const q of [...L.OCC[o].si||[],...L.OCC[o].no||[]])for(const k in q)if(k!='v')for(const x of q[k])A({cat:L.CATS,sub:L.SUBS,color:L.COLORS,mat:L.MATS,pat:L.PATS}[k][x],o+k+x);
 for(const o of ['gala','boda','bodaNoche','nochevieja'])A(!nm(L.looks(W,o,'frio',{},12,TR)[0]).includes('jersey'),o);
+// Tiempo, gustos, compañía y maleta
+A.equal(L.band({amax:12,amin:4}),'frio');A.equal(L.band({amax:30,amin:20}),'calor');A.equal(L.band({amax:22,amin:12}),'templado');A.equal(L.band({amax:18,amin:8},21),'frio');
+A(L.rainy({prob:80,mm:4,snow:0}));A(!L.rainy({prob:20,mm:0,snow:0}));
+const RW=[...W,it('botas','negro'),it('paraguas','negro'),it('gabardina','beige')],rn=L.looks(RW,'trabajo','templado',{},12,TR,{rain:true})[0].ids.map(i=>RW.find(y=>y.id==i).sub);A(rn.includes('paraguas')&&rn.includes('gabardina'),rn.join());
+A(!L.looks(RW,'trabajo','templado',{},12,TR)[0].ids.some(i=>RW.find(y=>y.id==i).sub=='paraguas'));
+const G=(o,X)=>L.looks(W,o,'frio',{},12,TR,X),st=l=>l.ids.map(i=>W.find(y=>y.id==i)),g0=st(G('trabajo')[0]);
+{const k=L.baseKey(g0);A.notEqual(L.baseKey(st(G('trabajo',{taste:L.taste(null,g0,'trabajo','no')})[0])),k);A.notEqual(L.baseKey(st(G('trabajo',{seen:new Set([k])})[0])),k);
+let t=null;for(let j=0;j<3;j++)t=L.taste(t,g0,'trabajo','prenda',g0[0].id);A(!st(G('trabajo',{taste:t})[0]).includes(g0[0]));A.equal(t.n,3);
+const alt=st(G('trabajo')[2]);t=null;for(let j=0;j<4;j++)t=L.taste(t,alt,'trabajo','si');A.equal(L.baseKey(st(G('trabajo',{taste:t})[0])),L.baseKey(alt));
+A.equal(L.taste(null,g0,'trabajo','mucho').f.trabajo,-.3);}
+A.deepEqual(L.people('Cena con Luis y Ana','cenaAmigos'),['Luis','Ana']);A.deepEqual(L.people('Cena de Navidad empresa','navEmpresa'),['trabajo']);A.deepEqual(L.people('Comida con los suegros','comidaFamilia'),['familia']);
+{const ds=['viaje','casual','cenaElegante','casual','viaje'].map((occ,j)=>({date:'2027-01-0'+(j+1),occ,temp:'frio',rain:j==1})),m=L.pack(W,ds,TR);console.log('maleta',m.list.map(i=>W.find(y=>y.id==i)).map(x=>x.sub+'-'+x.color).join(', '),'|',m.basics.join(', '));A.equal(m.days.length,5);A(m.days.every(d=>d.ids.length>=3));A(m.list.length<=11);A(m.basics.includes('Paraguas'));A(m.list.filter(i=>W.find(y=>y.id==i).sub.startsWith('zapat')).length<=2);A.deepEqual(L.pack([],ds,TR).list,[]);}
 console.time('moda');for(let i=0;i<14;i++)L.looks(big,'casual','frio',{},12,TR);console.timeEnd('moda');
 console.log('ok');

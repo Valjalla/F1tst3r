@@ -216,7 +216,37 @@ const L = (() => {
     return Object.entries(e).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
   }
 
-  function fit(i, o, temp, used, T) {
+  // ---------- El tiempo ----------
+  // De la previsión de un día a frío, templado o calor; de noche pesa más la mínima
+  function band(w, hour = null) {
+    const k = hour !== null && (hour >= 20 || hour < 7) ? .3 : .7, t = w.amax * k + w.amin * (1 - k);
+    return t < 13 ? 'frio' : t < 22 ? 'templado' : 'calor';
+  }
+  const rainy = w => w.snow > 0 || w.prob >= 50 && w.mm >= 1;
+  function wet(i) {
+    if (i.sub === 'sandalias' || i.mat === 'ante' && ['calzado', 'encima', 'bolsos'].includes(cat(i))) return -2.5;
+    if (cat(i) === 'calzado' && i.mat === 'lona') return -1.2;
+    return { botas: 1.2, gabardina: 1.6, plumas: .8 }[i.sub] || 0;
+  }
+
+  // ---------- Gustos: i = prenda, c = pareja de colores, p = conjunto, f = más o menos formal según el plan ----------
+  const MAIN = ['arriba', 'abajo', 'entero', 'encima'], two = (a, b) => [a, b].sort().join('+'), lim = (v, m) => Math.max(-m, Math.min(m, v));
+  const base = set => set.filter(i => ['arriba', 'abajo', 'entero'].includes(cat(i)));
+  const baseKey = set => base(set).map(i => i.id).sort().join('+');
+  const hues = set => { const m = set.filter(i => MAIN.includes(cat(i))), out = new Set(); for (let a = 0; a < m.length; a++) for (let b = a + 1; b < m.length; b++) out.add(two(m[a].color, m[b].color)); return [...out]; };
+  // que: 'si' me gusta, 'puesto', 'no', 'color', 'prenda' (con id), 'mucho' muy arreglado, 'poco' muy informal
+  function taste(old, set, occKey, que, id) {
+    const t = { i: { ...old?.i }, c: { ...old?.c }, p: { ...old?.p }, f: { ...old?.f }, n: (old?.n || 0) + 1 }, add = (o, k, v, m) => { o[k] = Math.round(lim((o[k] || 0) + v, m) * 100) / 100; };
+    const k = baseKey(set);
+    if (que === 'si' || que === 'puesto') { const w = que === 'si' ? 1 : .4; add(t.p, k, w, 2); for (const h of hues(set)) add(t.c, h, .4 * w, 1.6); for (const i of set) add(t.i, i.id, .15 * w, 1); }
+    if (que === 'no') { add(t.p, k, -4, 6); for (const h of hues(set)) add(t.c, h, -.2, 2); }
+    if (que === 'color') { add(t.p, k, -3, 6); for (const h of hues(base(set).length > 1 ? base(set) : set)) add(t.c, h, -1, 2); }
+    if (que === 'prenda' && id) add(t.i, id, -1.5, 4);
+    if (que === 'mucho' || que === 'poco') { add(t.f, occKey, que === 'mucho' ? -.3 : .3, 1); add(t.p, k, -1, 6); }
+    return t;
+  }
+
+  function fit(i, o, temp, used, T, X = {}) {
     let s = -Math.pow(Math.abs(i.formal - o.f), 1.5) * 1.1;
     const c = cat(i), w = i.warm - WARM[temp];
     s -= Math.abs(w) * (c === 'arriba' || c === 'encima' ? 0.6 : ['extra', 'bolsos', 'joyeria'].includes(c) ? 0.1 : 0.35);
@@ -228,18 +258,21 @@ const L = (() => {
     for (const q of o.si || []) if (is(i, q)) s += .6;
     for (const q of o.no || []) if (is(i, q)) s -= q.v;
     if (T) s += hot(i, T) * .8 * (o.tr ?? 1);
+    if (X.rain) s += wet(i);
+    if (X.taste) s += X.taste.i?.[i.id] || 0;
     if (i.fav) s += 0.4;
     s -= (used[i.id] || 0) * ({ arriba: 2.4, entero: 2.4, abajo: 1, encima: 0.2, calzado: 0.25, extra: 0.3, bolsos: 0.2, joyeria: 0.3 }[c]);
     return s;
   }
-  // used: {idPrenda: 0..1} según lo reciente que sea su último uso
-  function looks(items, occKey, temp, used = {}, want = 12, T = null) {
-    const o = OCC[occKey], by = {}, tr = T ? o.tr ?? 1 : 0;
+  // used: {idPrenda: 0..1} según lo reciente que sea su último uso; T: tendencias
+  // X: {rain: llueve, taste: gustos, seen: conjuntos ya llevados con la misma gente}
+  function looks(items, occKey, temp, used = {}, want = 12, T = null, X = {}) {
+    const shift = X.taste?.f?.[occKey] || 0, o = shift ? { ...OCC[occKey], f: OCC[occKey].f + shift } : OCC[occKey], own2 = X.taste || X.seen, by = {}, tr = T ? o.tr ?? 1 : 0;
     // Qué lado de cada combinación de moda cumple cada prenda, calculado una sola vez
     const A = new Map(), B = new Map(); if (tr) for (const i of items) for (const [m, k] of [[A, 'a'], [B, 'b']]) m.set(i, T.combos.reduce((n, c, j) => is(i, c[k]) ? n | 1 << j : n, 0));
     const duo = set => { let m = 0, v = 0; for (const x of set) if (A.get(x)) for (const y of set) if (x !== y) m |= A.get(x) & B.get(y); for (let j = 0; m; j++, m >>>= 1) if (m & 1) v += T.combos[j].v; return Math.min(v, 2) * tr; };
     for (const c in CATS) by[c] = [];
-    for (const i of items) if (!i.wash) by[cat(i)].push({ i, s: fit(i, o, temp, used, tr ? T : null) });
+    for (const i of items) if (!i.wash) by[cat(i)].push({ i, s: fit(i, o, temp, used, tr ? T : null, X) });
     for (const c in by) by[c].sort((a, b) => b.s - a.s || (a.i.id < b.i.id ? -1 : 1));
     const bases = [];
     for (const a of by.arriba.slice(0, 14)) for (const b of by.abajo.slice(0, 14)) bases.push([a, b]);
@@ -261,15 +294,16 @@ const L = (() => {
         for (const e of by[g].slice(0, 12)) {
           const k = e.i.sub;
           if ((k === 'corbata' || k === 'pajarita') && (o.f < 4 || !['camisa', 'traje'].includes(set[0].sub))) continue;
-          if (['bufanda', 'gorro', 'guantes'].includes(k) && temp !== 'frio' || k === 'paraguas') continue;
+          if (['bufanda', 'gorro', 'guantes'].includes(k) && temp !== 'frio' || k === 'paraguas' && !X.rain) continue;
           if (k === 'medias' && (temp === 'calor' || !set.some(i => ['vestido', 'fiesta', 'falda', 'faldalarga'].includes(i.sub)))) continue;
           if (o.sober && g === 'joyeria' && k !== 'reloj') continue;
-          const v = e.s + 1.4 + pairs([...set, e.i], o) - pairs(set, o);
+          const v = e.s + (k === 'paraguas' ? 4 : 1.4) + pairs([...set, e.i], o) - pairs(set, o);
           if (v > 0 && (!ex || v > ex.v)) ex = { v, i: e.i };
         }
         if (ex) { set.push(ex.i); s += Math.min(ex.v, 0.5); }
       }
       if (tr) s += duo(set);
+      if (own2) { const k = baseKey(set); if (X.taste) { s += X.taste.p?.[k] || 0; for (const h of hues(set)) s += X.taste.c?.[h] || 0; } if (X.seen?.has(k)) s -= 4; }
       out.push({ s, ids: set.map(x => x.id) });
     }
     out.sort((a, b) => b.s - a.s);
@@ -304,6 +338,40 @@ const L = (() => {
     if (hues.size > 2) s -= (hues.size - 2) * 1.2;
     if (o.fest && set.some(i => FEST.includes(i.color))) s += 1.4;
     return s;
+  }
+  // ---------- Con quién: para no repetir conjunto con la misma gente ----------
+  function people(title, occKey) {
+    const t = norm(title), out = new Set();
+    if (has(t, W.empresa) || ['trabajo', 'navEmpresa'].includes(occKey)) out.add('trabajo');
+    if (has(t, W.familia) || ['nochebuena', 'navFamilia', 'comidaFamilia'].includes(occKey)) out.add('familia');
+    if (has(t, W.amigos) || ['cenaAmigos', 'navAmigos'].includes(occKey) && !/ con /.test(' ' + t)) out.add('amigos');
+    const m = title.match(/(?:^|\s)con\s+((?:[A-ZÁÉÍÓÚÑ][\p{L}]+(?:\s*,\s*|\s+y\s+|\s+e\s+)?)+)/u);
+    if (m) for (const x of m[1].split(/\s*,\s*|\s+y\s+|\s+e\s+/)) if (x.trim()) out.add(x.trim().split(' ')[0]);
+    return [...out];
+  }
+
+  // ---------- Maleta ----------
+  // days: [{date, occ, temp, rain}]. Elige un conjunto por día intentando llevar pocas prendas
+  function pack(items, days, T, X = {}) {
+    const bag = new Map(), out = [], COST = { arriba: .5, abajo: 1.8, entero: 1, calzado: 4, encima: 5, bolsos: 2.5, joyeria: 1, extra: .8 }, by = new Map(items.map(i => [i.id, i]));
+    for (const d of days) {
+      let best = null;
+      const pool = [...looks(items, d.occ, d.temp, {}, 24, T, { ...X, rain: d.rain })];
+      // también se prueba solo con lo que ya va en la maleta
+      if (bag.size) pool.push(...looks(items.filter(i => bag.has(i.id)), d.occ, d.temp, {}, 12, T, { ...X, rain: d.rain }));
+      for (const l of pool) {
+        let s = l.s; for (const id of l.ids) { const c = cat(by.get(id)), n = bag.get(id) || 0; if (!n) s -= COST[c]; else if (c === 'arriba' || c === 'entero') s -= 3 * n; else if (c === 'abajo') s -= .5 * n; }
+        if (out.some(o => baseKey(o.ids.map(i => by.get(i))) === baseKey(l.ids.map(i => by.get(i))))) s -= 3;
+        if (!best || s > best.s) best = { s, ids: l.ids };
+      }
+      const ids = best?.ids || []; for (const id of ids) bag.set(id, (bag.get(id) || 0) + 1);
+      out.push({ ...d, ids });
+    }
+    const order = Object.keys(CATS), list = [...bag.keys()].sort((a, b) => order.indexOf(cat(by.get(a))) - order.indexOf(cat(by.get(b))));
+    const n = new Set(days.map(d => d.date).filter(Boolean)).size, basics = [`Ropa interior (${n + 1})`, `Calcetines o medias (${n + 1})`, 'Pijama', 'Neceser', 'Cargador del móvil', 'Documentación'];
+    if (days.some(d => d.rain) && !list.some(id => by.get(id).sub === 'paraguas')) basics.push('Paraguas');
+    if (days.some(d => d.occ === 'playa')) basics.push('Bañador', 'Toalla', 'Crema solar'); else if (days.some(d => d.temp === 'calor')) basics.push('Crema solar');
+    return { days: out, list, basics };
   }
   // Qué falta para poder vestir esa ocasión como es debido
   function gaps(items, occKey) {
@@ -411,6 +479,6 @@ const L = (() => {
     }
     return out;
   }
-  return { trends, chic, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
+  return { trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
 })();
 if (typeof module !== 'undefined') module.exports = L;
