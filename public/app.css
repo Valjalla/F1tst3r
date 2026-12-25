@@ -117,7 +117,7 @@ dialog .two,dialog select+fieldset,dialog select+label.l,dialog input+label.l,di
 .worn{padding:4px 0 10px}.worn h3{margin-top:12px}.worn p{padding:7px 0}.worn small{display:block}.worn .occ,.day .occ{min-height:44px}.sub{font-weight:650;margin:12px 0 8px}.sec>.sub{color:var(--ink)}
 .warn{margin-top:14px;padding:14px 18px;border-radius:22px;background:light-dark(#ffe9c7,#4d3312);color:light-dark(#5a3400,#ffe3b8);font-size:15px}.warn b,.warn span{display:block}
 .lock body{position:fixed;left:0;right:0;width:100%}.fld button,.chip,.btn{touch-action:manipulation}
-#splash{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(16px + env(safe-area-inset-top)) 26px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(150deg,#ffe3ef,#ffb9d7 55%,#ff9dc9);color:#6b0f3a;text-align:center;overflow:hidden;animation:sp-fin 0s 7s forwards}
+#splash{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(16px + env(safe-area-inset-top)) 26px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(150deg,#ffe3ef,#ffb9d7 55%,#ff9dc9);color:#6b0f3a;text-align:center;overflow:hidden;animation:sp-fin 0s 9s forwards}
 #splash.out{opacity:0;pointer-events:none;transition:opacity .3s}
 #splash svg{width:min(84vw,350px,46vh);height:auto;overflow:visible;flex:none}
 #splash figure{margin:0;max-width:430px;min-height:150px}#splash blockquote{margin:0;font:650 23px/1.22 Titulos,-apple-system,sans-serif;letter-spacing:-.02em;text-wrap:balance}#splash figcaption{margin-top:12px;font-size:15px}
@@ -127,4 +127,4 @@ dialog .two,dialog select+fieldset,dialog select+label.l,dialog input+label.l,di
 @keyframes sp-l{to{transform:scaleX(.16)}}
 @keyframes sp-fly{0%{opacity:0;transform:translate(0,-18px) scale(.4)}18%{opacity:1}100%{opacity:1;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(var(--s))}}
 @keyframes sp-fin{to{visibility:hidden}}
-@media (prefers-reduced-motion:reduce){#splash{animation:sp-fin 0s 7s forwards!important}.door{transform:scaleX(.16)}.fly{opacity:1;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(var(--s))}}
+@media (prefers-reduced-motion:reduce){#splash{animation:sp-fin 0s 9s forwards!important}.door{transform:scaleX(.16)}.fly{opacity:1;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(var(--s))}}

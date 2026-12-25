@@ -1,4 +1,4 @@
-// Pantalla de carga: tres segundos con una frase de moda. Cada frase lleva su traducción, quién la dice y el original en inglés.
+// Pantalla de carga: cinco segundos con una frase de moda. Cada frase lleva su traducción, quién la dice y el original en inglés.
 const FRASES = [
   ["¿Flores? ¿En primavera? Qué innovador.", "Miranda Priestly, El diablo viste de Prada", "Florals? For spring? Groundbreaking."],
   ["Eso es todo.", "Miranda Priestly, El diablo viste de Prada", "That's all."],
@@ -62,6 +62,6 @@ const FRASES = [
   s.querySelector('blockquote').textContent = '«' + FRASES[n][0].replace(/«/g, '“').replace(/»/g, '”') + '»';
   s.querySelector('figcaption').textContent = FRASES[n][1];
   const out = () => { s.classList.add('out'); setTimeout(() => s.remove(), 350); };
-  const t = setTimeout(out, 3000);
+  const t = setTimeout(out, 5000);
   s.addEventListener('click', () => { clearTimeout(t); out(); }, { once: true });
 })();
