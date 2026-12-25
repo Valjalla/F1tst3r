@@ -129,3 +129,5 @@ dialog .two,dialog select+fieldset,dialog select+label.l,dialog input+label.l,di
 @keyframes sp-fin{to{visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#splash{animation:sp-fin 0s 9s forwards!important}.door{transform:scaleX(.16)}.fly{opacity:1;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(var(--s))}}
 .mood{padding-top:20px}.mood .chips{padding-top:10px}.mood+.look{padding-top:20px}.fld b small{font-weight:400}
+.kithd{justify-content:space-between}.kithd .count{margin:0}.kit small{display:block;font-weight:400}
+#kit .minis+.minis{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}

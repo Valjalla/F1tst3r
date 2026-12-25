@@ -66,6 +66,15 @@ const P={subs:{camiseta:1},mats:{algodon:1}},pi=p=>L.infer({...P,pats:p});A.equa
 const N=[it('jersey','rojo',{pat:'navideno'}),it('jersey','gris'),it('vaquero','denim'),it('botas','negro')],pk=(o,X)=>L.looks(N,o,'frio',{},12,TR,X)[0].ids;A(pk('navAmigos',{xmas:true}).includes(N[0].id));A(pk('casual',{}).includes(N[1].id));
 const B=[it('vestido','negro',{formal:4,shine:'lentejuelas'}),it('vestido','negro',{formal:4}),it('tacones','negro')],bk=o=>L.looks(B,o,'calor')[0].ids;A(bk('nochevieja').includes(B[0].id));for(const o of ['trabajo','funeral','ceremonia'])A(bk(o).includes(B[1].id),o);for(const o in L.OCC)A(Number.isFinite(L.OCC[o].bri),o);}
 console.time('moda');for(let i=0;i<14;i++)L.looks(big,'casual','frio',{},12,TR);console.timeEnd('moda');
+// Conjuntos: primero entero y después cada pieza con otras prendas
+{const J=[it('americana','marino',{set:'s1',pat:'cuadros'}),it('vestir','marino',{set:'s1',pat:'cuadros'}),it('camisa','blanco'),it('jersey','gris'),it('vaquero','denim'),it('chino','beige'),it('americana','negro'),it('zapatos','negro'),it('zapatillas','blanco')],see=l=>l.ids.map(i=>J.find(y=>y.id==i)),both=l=>see(l).filter(i=>i.set).length;
+for(const t of ['frio','templado','calor'])for(const o of ['trabajo','cenaElegante','boda','casual'])for(const m of [J[0],J[1]]){const r=L.looks(J,o,t,{},12,TR,{must:m});A.equal(both(r[0]),2,o+t+m.sub);A(r.some(l=>both(l)==1),'también suelta '+o+t+m.sub)}
+for(const o in L.OCC)for(const t of ['frio','templado','calor']){const r=L.looks(J,o,t,{},12,TR),a=r.findIndex(l=>both(l)==1),b=r.findIndex(l=>both(l)==2);if(a>=0&&!L.OCC[o].sport)A(b>=0&&b<a,o+t+a+b);for(const l of r)A.equal(new Set(see(l).map(L.cat)).size,l.ids.length)}
+const w=J.map(i=>i.sub=='vestir'?{...i,wash:true}:i);A(L.looks(w,'trabajo','templado',{},12,TR).every(l=>!l.ids.includes(J[1].id)));A.equal(L.kits(w).size,0);A.equal(L.mates(J[0],J)[0].id,J[1].id);
+const C=[it('sudadera','rosa',{set:'s2'}),it('malla','rosa',{set:'s2'}),it('camiseta','blanco'),it('vaquero','denim'),it('zapatillas','blanco')];A(L.looks(C,'casual','frio',{},12,TR,{must:C[0]})[0].ids.includes(C[1].id));
+const T3=[it('americana','rojo',{set:'s3'}),it('vestir','rojo',{set:'s3'}),it('falda','rojo',{set:'s3'}),it('camisa','blanco'),it('zapatos','negro')];A.equal(L.looks(T3,'trabajo','templado',{},12,TR)[0].full.length,1);
+{const D=[...J,it('vestido','negro')],k=L.kits(D);A.deepEqual(L.kitsIn([D[9],D[0]],k),{full:[],split:['s1']});A.deepEqual(L.kitsIn([D[0],D[1],D[2]],k),{full:['s1'],split:[]});}
+A.equal(L.cleanColors({color:'rojo',set:'<x>'}).set,undefined);A.equal(L.cleanColors({color:'rojo',set:'s1a'}).set,'s1a');}
 // Estilo, corte y escote
 {for(const k in L.SUBS){const g=L.guess({sub:k,mat:L.SUBS[k][6].split(' ')[0],pat:'liso',color:'azul'});A(g.length>=1&&g.length<=2&&g.every(x=>L.STYLES[x]),k)}
 A.deepEqual(L.styles(it('cuero','negro')),['rockero']);A.deepEqual(L.styles(it('camiseta','rojo',{styles:['boho']})),['boho']);A(L.guess({sub:'camiseta',mat:'algodon',pat:'estampado',color:'negro'},{rockero:.9}).includes('rockero'));

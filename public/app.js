@@ -17,11 +17,12 @@ const putItem = i => tx('items', 'readwrite', s => s.put(i));
 const save = (...ks) => Promise.all(ks.map(k => tx('kv', 'readwrite', s => s.put(S[k], k)))).catch(trouble);
 
 const pic = i => `<img class="pic${i.cut ? ' cut' : ''}" src="${esc(i.cut || i.img)}" alt="" loading="lazy" decoding="async">`;
+const mates = i => L.mates(i, S.items), kitName = l => cap(l.map(x => label(x).toLowerCase()).join(', ').replace(/, ([^,]+)$/, ' y $1'));
 const label = i => i.name || SUBS[i.sub][1];
 const hexOf = i => TONE[i.tones?.[i.color]]?.h || COLORS[i.color]?.[1] || '#999';
 const cname = (i, k) => TONE[i.tones?.[k]]?.n || COLORS[k][0];
 const ctext = i => L.cols(i).map((k, n) => n ? cname(i, k).toLowerCase() : cname(i, k)).join(', ').replace(/, ([^,]+)$/, ' y $1');
-const desc = i => [ctext(i), MATS[i.mat], shiny(i) && SHINE[i.shine][0].toLowerCase(), i.size && 'talla ' + i.size].filter(Boolean).join(', ');
+const desc = i => [ctext(i), MATS[i.mat], shiny(i) && SHINE[i.shine][0].toLowerCase(), i.size && 'talla ' + i.size, mates(i).length && 'conjunto'].filter(Boolean).join(', ');
 const shiny = i => !!i.shine && i.shine !== 'no' && own(SHINE, i.shine);
 const dots = i => L.cols(i).map(k => i.tones?.[k] ? `<i style="background:${TONE[i.tones[k]].h}"></i>` : dot(k)).join('');
 const dot = k => `<i style="background:${k === 'multi' ? 'conic-gradient(#c4252c,#ecc53a,#2e7a4d,#2f6fd0,#74489a,#c4252c)' : COLORS[k][1]}"></i>`;
@@ -180,12 +181,14 @@ function moodNote(s) {
   const m = mood(s.k.slice(0, 10)); if (!m) return ''; const x = L.styled(pieces(s.ids), m), o = OCC[s.occ], n = STYLES[m] === 'Y2K' ? 'Y2K' : STYLES[m].toLowerCase();
   return `<p class="hot">${x.n === x.of ? `<b>Todo en estilo ${n}.</b>` : x.n ? `<b>Estilo ${n}:</b> ${x.n} de ${x.of} prendas. ${o.sober || o.sport || o.f >= 3.8 ? 'Aquí manda el tipo de plan.' : 'El resto es lo que mejor le va de tu armario.'}` : `No encuentro nada de estilo ${n} que encaje con este plan.`}</p>`;
 }
+const kitNote = ids => { const set = pieces(ids), f = L.kitsIn(set, L.kits(S.items)).full; return f.map(k => `<p class="hot"><b>Conjunto completo:</b> ${esc(kitName(set.filter(i => i.set === k)).toLowerCase())}.</p>`).join(''); };
 function lookHTML(s) {
   const o = OCC[s.occ], g = L.gaps(S.items, s.occ), e = s.e;
   const ask = e && !s.sure && s.alt.length ? `<div class="ask"><b>¿Qué tipo de plan es?</b> El calendario no lo aclara.<div class="row">${s.alt.map(k => btn('occ', OCC[k].n, '', e.id + '|' + k)).join('')}</div></div>` : '';
   const title = e ? esc(e.title) : 'Para el día', sub = e ? [e.time, o.n].filter(Boolean).join(' · ') : o.n;
   return `<section class="look"><div class="in"><div class="cap"><h2>${title}</h2><p>${esc(sub)}: ${o.why}. ${btn('pickocc', 'Cambiar', 'occ', s.k)}</p></div>${ask}
   ${s.ids.length ? board(s) + (w => w.length ? `<p class="hot"><b>Se lleva ahora:</b> ${esc(w.join(' y '))}.</p>` : '')(L.chic(s.ids.map(id => S.items.find(i => i.id === id)).filter(Boolean), trend(), s.occ)) : ''}
+  ${kitNote(s.ids)}
   ${s.ids.length && !s.ok ? moodNote(s) : ''}
   ${s.ids.length ? dupeHTML(s.ids, s.who, s.k.slice(0, 10), s.k) : ''}
   ${g.hard.length ? `<p class="note">Para completar el conjunto falta ${g.hard.join(' y ')}. Añade fotos en Armario.</p>` : g.soft.length ? `<p class="note">Con lo que tienes, ${g.soft.join(' y ')} no ${g.soft.length > 1 ? 'llegan' : 'llega'} al nivel de este plan. Es lo más parecido que hay en tu armario.</p>` : ''}
@@ -219,7 +222,7 @@ const V = {
     const act = Object.entries(F).flatMap(([g, v]) => g === 'cat' ? [] : v.map(k => btn('unf', esc(FN[g].o[k] || k) + ' ×', 'chip on', g + '|' + k)));
     return `<header><div class="in top"><h1>Armario</h1>${picks ? btn('pickoff', 'Cancelar', 'btn line') : btn('pickon', 'Seleccionar', 'btn line')}</div></header>${pend()}<div class="in pad">
     <div class="find"><input type="search" id="q" placeholder="Buscar: jersey azul, lino…" aria-label="Buscar prendas" value="${esc(q)}">${btn('filters', on ? 'Filtros ' + on : 'Filtros', 'btn')}</div>
-    <div class="chips">${chip('fall', '', 'Todo', !F.cat.length)}${Object.keys(CATS).map(c => chip('fcat', c, CATS[c], F.cat.includes(c))).join('')}</div>${act.length ? `<div class="wrap act">${act.join('')}</div>` : ''}
+    <div class="chips">${chip('fall', '', 'Todo', !F.cat.length)}${chip('fcat', 'conjunto', 'Conjuntos', F.cat.includes('conjunto'))}${Object.keys(CATS).map(c => chip('fcat', c, CATS[c], F.cat.includes(c))).join('')}</div>${act.length ? `<div class="wrap act">${act.join('')}</div>` : ''}
     <div id="grid">${grid()}</div></div>${picks ? `<div class="bar">${btn('pickdel', picks.sure ? 'Sí, eliminar ' + picks.ids.size : 'Eliminar ' + picks.ids.size, 'btn danger')}</div>` : ''}`;
   },
   agenda() {
@@ -242,14 +245,14 @@ const V = {
     <div class="sec"><h2>Copia de seguridad</h2><p>${S.set.backupAt ? 'Última copia: ' + new Date(S.set.backupAt).toLocaleDateString('es') + '.' : 'Aún no has hecho ninguna.'} Si borras la app del iPhone se borra tu armario, así que guarda una copia en Archivos de vez en cuando.${S.drafts.length ? ' Lo que está por confirmar no entra en la copia.' : ''}</p><div class="row">${framed ? '' : btn('export', 'Guardar copia', 'btn')}${btn('import', 'Recuperar copia', 'btn line')}</div></div>
     ${(n => n ? `<div class="sec"><h2>Fondo blanco</h2><p>${n === 1 ? 'Hay 1 prenda' : `Hay ${n} prendas`} con la foto antigua. Puedes volver a la original desde la ficha de cada una.</p>${btn('whiteall', 'Poner fondo blanco', 'btn')}</div>` : '')(S.items.filter(i => !i.wb).length)}
     ${(t => t ? `<div class="sec"><h2>Lo que se lleva ahora</h2><p>${esc(t.temporada)}. Revisado el ${DF(t.fecha, { day: 'numeric', month: 'long', year: 'numeric' })}. Las propuestas lo tienen en cuenta.</p><ul class="tr">${t.resumen.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Fuentes: ${t.fuentes.map(f => `<a href="${esc(f.u)}" target="_blank" rel="noopener noreferrer">${esc(f.n)}</a>`).join(', ')}.</p></div>` : '')(trend())}
-    <p class="note" style="padding-bottom:20px">Outfitster 1.13. Tiempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
+    <p class="note" style="padding-bottom:20px">Outfitster 1.14. Tiempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
   }
 };
 const empty = () => `<div class="in empty"><img src="logo.svg" alt="" width="150" height="150"><h2>Tu armario está vacío</h2><p>Haz una foto a cada prenda, extendida sobre un fondo liso. Outfitster reconoce qué es y tú solo lo confirmas. También bolsos, joyas y complementos.</p>${btn('add', 'Añadir la primera', 'btn pop')}</div>`;
 // ---------- Filtros ----------
 const STY = { 1: 'Muy informal', 2: 'Informal', 3: 'Arreglado', 4: 'De vestir', 5: 'De gala' }, sty = i => String(Math.min(5, Math.max(1, Math.round(i.formal)))), nm = (o, n) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v[n]]));
 const FN = {
-  cat: { n: 'Tipo', o: CATS, v: i => [L.cat(i)] }, sub: { n: 'Subtipo', o: nm(SUBS, 1), v: i => [i.sub] }, color: { n: 'Color', o: nm(COLORS, 0), v: i => L.cols(i) }, tone: { n: 'Tono', o: Object.fromEntries(Object.entries(TONE).map(([k, t]) => [k, t.n])), v: i => L.toneList(i) },
+  cat: { n: 'Tipo', o: { ...CATS, conjunto: 'Conjuntos' }, v: i => [L.cat(i), mates(i).length && 'conjunto'].filter(Boolean) }, sub: { n: 'Subtipo', o: nm(SUBS, 1), v: i => [i.sub] }, color: { n: 'Color', o: nm(COLORS, 0), v: i => L.cols(i) }, tone: { n: 'Tono', o: Object.fromEntries(Object.entries(TONE).map(([k, t]) => [k, t.n])), v: i => L.toneList(i) },
   size: { n: 'Talla', get o() { return Object.fromEntries([...new Set(S.items.map(i => i.size).filter(Boolean))].map(k => [' ' + k, k])); }, sort: (a, b) => L.bySize(a.trim(), b.trim()), v: i => i.size ? [' ' + i.size] : [] },
   mat: { n: 'Material', o: MATS, v: i => [i.mat] }, sea: { n: 'Época', o: SEAS, v: i => [...(i.sea || 'pvoi')] }, pat: { n: 'Estampado', o: PATS, v: i => [i.pat || 'liso'] }, shine: { n: 'Brillos', o: nm(SHINE, 0), v: i => [shiny(i) ? i.shine : 'no'] },
   est: { n: 'Estilo', o: STYLES, v: i => L.styles(i) }, sty: { n: 'Formalidad', o: STY, v: i => [sty(i)] },
@@ -258,9 +261,14 @@ const FN = {
 function found(skip) {
   const words = L.norm(q).split(/\s+/).filter(Boolean);
   return S.items.filter(i => Object.entries(F).every(([g, v]) => g === skip || !v.length || FN[g].v(i).some(x => v.includes(x)))
-    && (!words.length || (h => { const tk = h.split(/[\s,]+/); return words.every(w => w.length < 3 || /^\d/.test(w) ? tk.includes(w) || tk.some(x => /\d\//.test(x) && x.startsWith(w)) : h.includes(w) || w.length > 3 && w.endsWith('s') && h.includes(w.replace(/e?s$/, ''))); })(L.norm([i.name, SUBS[i.sub][1], CATS[L.cat(i)], ...L.cols(i).map(k => COLORS[k][0]), ...L.toneList(i).map(k => TONE[k].n), MATS[i.mat], PATS[i.pat], ...L.styles(i).map(k => STYLES[k]), i.fit && FITS[i.fit], i.len && LENS[L.cat(i)]?.[i.len], i.neck && 'escote ' + NECKS[i.neck], shiny(i) && 'brillo brillos ' + SHINE[i.shine][0], i.size && 'talla ' + i.size, ...[...(i.sea || '')].map(s => SEAS[s])].join(' ')))));
+    && (!words.length || (h => { const tk = h.split(/[\s,]+/); return words.every(w => w.length < 3 || /^\d/.test(w) ? tk.includes(w) || tk.some(x => /\d\//.test(x) && x.startsWith(w)) : h.includes(w) || w.length > 3 && w.endsWith('s') && h.includes(w.replace(/e?s$/, ''))); })(L.norm([i.name, SUBS[i.sub][1], CATS[L.cat(i)], ...L.cols(i).map(k => COLORS[k][0]), ...L.toneList(i).map(k => TONE[k].n), MATS[i.mat], PATS[i.pat], ...L.styles(i).map(k => STYLES[k]), i.fit && FITS[i.fit], i.len && LENS[L.cat(i)]?.[i.len], i.neck && 'escote ' + NECKS[i.neck], mates(i).length && 'conjunto', shiny(i) && 'brillo brillos ' + SHINE[i.shine][0], i.size && 'talla ' + i.size, ...[...(i.sea || '')].map(s => SEAS[s])].join(' ')))));
 }
-const grid = () => { const li = found().sort((a, b) => b.at - a.at); return `<p class="count">${li.length === 1 ? '1 prenda' : li.length + ' prendas'}</p>` + (li.length ? `<div class="grid">${li.map(i => `<button type="button" class="g${i.wash ? ' off' : ''}" data-a="${picks ? 'pick' : 'edit'}" data-v="${esc(i.id)}"${picks ? ` aria-pressed="${picks.ids.has(i.id)}"` : ''}><span class="t" style="--c:${hexOf(i)}">${pic(i)}${i.wash ? '<span class="lock">Lavando</span>' : ''}</span><b>${esc(label(i))}</b><small>${esc(desc(i))}</small></button>`).join('')}</div>` : (c => c && !q && Object.values(F).flat().length === 1 ? `<div class="none"><p>Aún no tienes nada en ${CATS[c].toLowerCase()}.</p>${btn('add', 'Añadir fotos', 'btn pop')}</div>` : `<div class="none"><p>Nada coincide con lo que buscas.</p>${btn('fclear', 'Quitar filtros', 'btn line')}</div>`)(F.cat[0])); };
+// Armario → Conjuntos: cada conjunto junto, y se toca una pieza para abrir su ficha
+const kitGrid = () => {
+  const ks = [...new Set(found().sort((a, b) => b.at - a.at).map(i => i.set))].map(k => S.items.filter(i => i.set === k));
+  return `<div class="row kithd"><p class="count">${ks.length === 1 ? '1 conjunto' : ks.length + ' conjuntos'}</p>${btn('kit', 'Crear conjunto', 'btn pop')}</div>` + (ks.length ? `<div class="grid">${ks.map(l => `<div class="fit kit">${board({ ids: l.map(i => i.id) }, 'edit')}${btn('kit', `<b>${esc(kitName(l))}</b><small>Cambiar</small>`, '', l[0].set)}</div>`).join('')}</div>` : `<div class="none"><p>${q || Object.values(F).flat().length > 1 ? 'Ningún conjunto coincide con lo que buscas.' : 'Junta aquí las prendas que compraste como conjunto, por ejemplo la chaqueta y el pantalón de un traje. Las propondré juntas primero y también sueltas con otras.'}</p></div>`);
+};
+const grid = () => { if (F.cat.includes('conjunto') && !picks) return kitGrid(); const li = found().sort((a, b) => b.at - a.at); return `<p class="count">${li.length === 1 ? '1 prenda' : li.length + ' prendas'}</p>` + (li.length ? `<div class="grid">${li.map(i => `<button type="button" class="g${i.wash ? ' off' : ''}" data-a="${picks ? 'pick' : 'edit'}" data-v="${esc(i.id)}"${picks ? ` aria-pressed="${picks.ids.has(i.id)}"` : ''}><span class="t" style="--c:${hexOf(i)}">${pic(i)}${i.wash ? '<span class="lock">Lavando</span>' : ''}</span><b>${esc(label(i))}</b><small>${esc(desc(i))}</small></button>`).join('')}</div>` : (c => c && !q && Object.values(F).flat().length === 1 ? `<div class="none"><p>Aún no tienes nada en ${(CATS[c] || 'Conjuntos').toLowerCase()}.</p>${btn('add', 'Añadir fotos', 'btn pop')}</div>` : `<div class="none"><p>Nada coincide con lo que buscas.</p>${btn('fclear', 'Quitar filtros', 'btn line')}</div>`)(F.cat[0])); };
 const filterSheet = () => { const top = sheet.open ? sheet.scrollTop : 0;
   show('Filtros', Object.entries(FN).map(([g, f]) => { const c = {}; for (const i of found(g)) for (const x of f.v(i)) c[x] = (c[x] || 0) + 1; const ks = Object.keys(f.o).filter(k => c[k] || F[g].includes(k)); if (f.sort) ks.sort(f.sort); return ks.length ? `<fieldset><legend>${f.n}</legend><div class="wrap">${ks.map(k => chip('ftog', g + '|' + k, `${g === 'color' ? dot(k) : g === 'tone' ? `<i style="background:${TONE[k].h}"></i>` : ''}${esc(f.o[k])} <small>${c[k] || 0}</small>`, F[g].includes(k))).join('')}</div></fieldset>` : ''; }).join('') + `<div class="foot row">${btn('fclear', 'Limpiar', 'btn line')}${btn('close', 'Ver ' + (n => n === 1 ? '1 prenda' : n + ' prendas')(found().length), 'btn')}</div>`); sheet.scrollTop = top; };
 function render() {
@@ -307,14 +315,36 @@ function combSheet() {
   const hot = ids ? L.chic(pieces(ids), trend(), cb.occ) : [], SN = { frio: 'los días de frío', templado: 'los días templados', calor: 'los días de calor' };
   show('Combinar: ' + esc(label(i).toLowerCase()), `<label class="l" for="c-occ">¿Para qué plan?</label><select id="c-occ">${opt(OCCN, cb.occ)}</select>
   ${cb.now ? '' : `<p class="note">Esta prenda es de otra época, así que el conjunto está pensado para ${SN[cb.t]}.</p>`}
-  ${ids ? `<div class="combo">${board({ ids }, 'edit')}</div>${hot.length ? `<p class="hot"><b>Se lleva ahora:</b> ${esc(hot.join(' y '))}.</p>` : ''}${any('calzado') || c === 'calzado' ? '' : '<p class="note">Añade algún calzado para completarlo.</p>'}
+  ${ids ? `<div class="combo">${board({ ids }, 'edit')}</div>${hot.length ? `<p class="hot"><b>Se lleva ahora:</b> ${esc(hot.join(' y '))}.</p>` : ''}${kitNote(ids)}${any('calzado') || c === 'calzado' ? '' : '<p class="note">Añade algún calzado para completarlo.</p>'}
   <div class="row mid">${btn('combback', 'Volver a la prenda', 'occ', cb.id)}${btn('combkeep', 'Guardar en mis outfits', 'occ')}</div><div class="foot row">${btn('combnext', 'Otro conjunto', 'btn line')}${btn('combok', 'Me lo pongo hoy', 'btn pop')}</div>`
     : `<p class="note">Para combinarla necesito ${need.join(' y ') || 'más prendas'} en tu armario y que no ${need.length > 1 ? 'estén' : 'esté'} en la lavadora.</p><div class="foot row">${btn('combback', 'Volver a la prenda', 'btn line', cb.id)}</div>`}`);
 }
+// ---------- Conjuntos: elegir qué prendas van juntas ----------
+// kp.me es la prenda de la ficha abierta (puede estar aún sin confirmar); sin ella, se viene del armario
+let kp = null;
+function kitSheet() {
+  const top = sheet.open && $('#kit') ? sheet.scrollTop : 0, me = kp.me && ed?.i, ref = me || byId([...kp.ids][0]), all = S.items.filter(i => i.id !== me?.id), on = all.filter(i => kp.ids.has(i.id)), n = on.length + (me ? 1 : 0);
+  // Primero lo que ya va con ella y después lo más parecido en color y material de otro tipo
+  const near = i => (kp.first.has(i.id) ? 100 : 0) + (ref && i.id !== ref.id ? (i.color === ref.color ? 4 : 0) + (i.mat === ref.mat ? 2 : 0) + (i.pat === ref.pat ? 1 : 0) + (L.cat(i) !== L.cat(ref) ? 3 : 0) + (['arriba', 'abajo', 'entero', 'encima'].includes(L.cat(i)) ? 2 : 0) : 0);
+  if (!kp.order) kp.order = [...all].sort((a, b) => near(b) - near(a) || b.at - a.at).map(i => i.id);
+  show(kp.sid ? 'Cambiar conjunto' : 'Crear conjunto', `<div id="kit"><p class="note" style="margin-top:0">${me ? `¿Con qué va ${esc(label(me).toLowerCase())}?` : 'Marca las prendas que van juntas.'} Las propondré primero como conjunto completo, y después también sueltas con otras.</p>
+  ${me ? `<div class="minis"><span class="t">${pic(me)}</span>${on.map(i => `<span class="t">${pic(i)}</span>`).join('')}</div>` : ''}
+  ${all.length ? `<div class="minis four">${pieces(kp.order).map(i => `<button type="button" data-a="kittog" data-v="${esc(i.id)}" aria-pressed="${kp.ids.has(i.id)}" aria-label="${esc(label(i) + ', ' + ctext(i))}"><span class="t">${pic(i)}</span></button>`).join('')}</div>` : '<p>Aún no hay otras prendas en tu armario. Añade la foto de la otra pieza y podrás unirlas desde cualquiera de las dos.</p>'}</div>
+  <div class="foot row">${me ? btn('kitback', 'Volver', 'btn line') : ''}${kp.sid ? btn('kitoff', 'Separar', 'btn line') : ''}<button type="button" class="btn pop" data-a="kitsave"${n < 2 ? ' disabled' : ''}>Guardar</button></div>`);
+  sheet.scrollTop = top;
+}
+// Deja en el conjunto sid justo las prendas de ids
+function kitWrite(sid, ids) {
+  S.items = S.items.map(i => { const on = ids.has(i.id); if (on ? i.set === sid : i.set !== sid) return i; const { set, ...o } = i, n = on ? { ...o, set: sid } : o; putItem(n).catch(trouble); return n; });
+  if (kp.me && ed) { if (ids.has(ed.i.id)) ed.i.set = sid; else delete ed.i.set; }
+  cache = null;
+}
+function kitDone(msg) { const me = kp.me; kp = null; if (me && ed) { ed.open = ''; editor(); } else { close(); touch(); } toast(msg); }
 function editor() {
   const i = ed.i, c = ed.cat, cf = ed.conf || {}, subs = Object.fromEntries(Object.entries(SUBS).filter(([, s]) => s[0] === c).map(([k, s]) => [k, s[1]]));
-  const R = [['cat', 'Tipo', CATS[c], () => press('ecat', CATS, c)]];
+  const R = [['cat', 'Tipo', CATS[c], () => press('ecat', CATS, c) + chip('ecat', 'conjunto', 'Conjunto', mates(i).length)]];
   if (c) R.push(['sub', 'Subtipo', i.sub && SUBS[i.sub][1], () => press('esub', subs, i.sub)]);
+  if (i.sub) R.push(['set', 'Conjunto', mates(i).length ? 'Con ' + esc(kitName(mates(i)).toLowerCase()) : '']);
   R.push(['color', L.cols(i).length > 1 ? 'Colores' : 'Color', dots(i) + esc(ctext(i)), () => colorPick(i)]);
   if (i.sub) R.push(['size', 'Talla', esc(i.size || ''), () => `<label class="l full" for="e-size">Escríbela o elige una</label><input type="text" id="e-size" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Por ejemplo, 32/34" value="${esc(i.size || '')}">` + L.sizes(c, i.sub).map(k => chip('esize', k, k, k === i.size)).join('')]);
   if (i.sub) R.push(['mat', 'Material', MATS[i.mat], () => press('emat', MATS, i.mat)], ['sea', 'Época', i.sea.length === 4 ? 'Todo el año' : [...i.sea].map(s => SEAS[s]).join(', '), () => press('esea', SEAS, [...i.sea])],
@@ -326,7 +356,7 @@ function editor() {
     shot: shot(i),
     flags: `<div class="row mid">${btn('cut', i.cut ? 'Usar foto original' : 'Poner fondo blanco', 'btn line')}${ed.isNew ? '' : chip('eflag', 'fav', 'Favorita', i.fav) + chip('eflag', 'wash', 'Lavando', i.wash)}</div>${ed.isNew ? '' : `<div class="row mid">${btn('comb', 'Combínamelo', 'btn pop')}</div>`}`,
     hint: ed.isNew ? `<p class="hint">${rev.done + S.drafts.length > 1 ? `<b>${rev.done + 1} de ${rev.done + S.drafts.length}.</b> ` : ''}${ed.fail ? 'No he podido analizar la foto. Elige tú los datos.' : 'He rellenado esto a partir de la foto. Toca lo que no cuadre para cambiarlo.'}</p>` : '<p class="hint">Toca un dato para cambiarlo. Se guarda al cerrar.</p>',
-    rows: `<div class="rows">${R.map(([k, n, v, o]) => { const op = ed.open === k; return `<div class="fld"><button type="button" data-a="eopen" data-v="${k}" aria-expanded="${op}"><span>${n}</span><b id="v-${k}">${v || (['size', 'fit', 'len', 'neck'].includes(k) ? 'Añadir' : 'Elegir')}</b>${cf[k] < ({ mat: .5, pat: .5 }[k] || .6) ? '<em>Compruébalo</em>' : ''}</button>${op ? `<div class="wrap">${o()}</div>` : ''}</div>`; }).join('')}</div>`,
+    rows: `<div class="rows">${R.map(([k, n, v, o]) => { const op = ed.open === k; return `<div class="fld"><button type="button" data-a="eopen" data-v="${k}" aria-expanded="${op}"><span>${n}</span><b id="v-${k}">${v || (['size', 'fit', 'len', 'neck', 'set'].includes(k) ? 'Añadir' : 'Elegir')}</b>${cf[k] < ({ mat: .5, pat: .5 }[k] || .6) ? '<em>Compruébalo</em>' : ''}</button>${op ? `<div class="wrap">${o()}</div>` : ''}</div>`; }).join('')}</div>`,
     name: i.sub ? `<label class="l" for="e-name" style="margin-top:18px">Nombre, si quieres</label><input type="text" id="e-name" maxlength="50" autocomplete="off" value="${esc(i.name || '')}">` : '',
     worn: ed.isNew ? '' : wornHTML(i.id),
     kill: ed.isNew ? `<div class="kill">${btn('drop', 'Descartar esta foto', 'btn danger')}</div>` : `<div class="kill">${btn('del', ed.sure ? 'Sí, eliminar para siempre' : 'Eliminar prenda', 'btn danger')}${ed.sure ? btn('delno', 'No eliminar', 'btn line') : ''}</div>`,
@@ -562,7 +592,10 @@ const A = {
   mkpick(v) {
     const i = byId(v), c = L.cat(i), same = mk.ids.filter(x => L.cat(byId(x)) === c); mk.c = c;
     if (mk.ids.includes(v)) mk.ids = mk.ids.filter(x => x !== v);
-    else { if (same.length >= 3) return toast('Como mucho, tres de este tipo.'); const out = ONE.includes(c) ? [c, ...(c === 'entero' ? ['arriba', 'abajo'] : c === 'arriba' || c === 'abajo' ? ['entero'] : [])] : []; mk.ids = [...mk.ids.filter(x => !out.includes(L.cat(byId(x)))), v]; }
+    else { if (same.length >= 3) return toast('Como mucho, tres de este tipo.'); const out = ONE.includes(c) ? [c, ...(c === 'entero' ? ['arriba', 'abajo'] : c === 'arriba' || c === 'abajo' ? ['entero'] : [])] : []; mk.ids = [...mk.ids.filter(x => !out.includes(L.cat(byId(x)))), v];
+      // Si es de un conjunto, entra también el resto, siempre que ese hueco esté libre
+      const k = mates(i).filter((x, n, l) => !mk.ids.some(y => L.cat(byId(y)) === L.cat(x)) && l.findIndex(y => L.cat(y) === L.cat(x)) === n && !(L.cat(x) === 'entero' && mk.ids.some(y => ['arriba', 'abajo'].includes(L.cat(byId(y))))) && !(['arriba', 'abajo'].includes(L.cat(x)) && mk.ids.some(y => L.cat(byId(y)) === 'entero'))); if (k.length) { mk.ids.push(...k.map(x => x.id)); toast('He añadido también el resto del conjunto. Tócalo si quieres quitarlo.'); }
+    }
     const o = Object.keys(CATS); mk.ids.sort((a, b) => o.indexOf(L.cat(byId(a))) - o.indexOf(L.cat(byId(b)))); mkSheet();
   },
   mksave() {
@@ -617,12 +650,19 @@ const A = {
   fest(v) { S.set.fest = !!v; save('set'); touch(); },
   temp(v) { S.set.temp = v; save('set'); touch(); },
   edit(v) { allWorn = false; const i = S.items.find(x => x.id === v); ed = { i: { ...i, sea: i.sea || 'pvoi', pat: i.pat || 'liso', mat: i.mat || SUBS[i.sub][6].split(' ')[0] }, cat: L.cat(i), open: '' }; editor(); sheet.scrollTop = 0; },
+  kit(sid) { const l = S.items.filter(i => i.set === sid && sid); ed = null; kp = { me: '', sid: l.length > 1 ? sid : '', ids: new Set(l.map(i => i.id)), first: new Set(l.map(i => i.id)) }; kitSheet(); sheet.scrollTop = 0; },
+  kitpick() { if (!ed.i.sub) return toast('Elige primero qué pieza es esta.'); const l = mates(ed.i); kp = { me: ed.i.id, sid: l.length ? ed.i.set : '', ids: new Set(l.map(i => i.id)), first: new Set(l.map(i => i.id)) }; kitSheet(); sheet.scrollTop = 0; },
+  kittog(v) { const i = byId(v); if (kp.ids.has(v)) kp.ids.delete(v); else for (const x of [i, ...mates(i)]) if (x.id !== kp.me) kp.ids.add(x.id); kitSheet(); },
+  kitback() { kp = null; editor(); },
+  kitoff() { kitWrite(kp.sid, new Set()); kitDone('Ya no van juntas. Las prendas siguen en tu armario.'); },
+  kitsave() { const ids = new Set([...kp.ids, ...(kp.me ? [kp.me] : [])]); if (ids.size < 2) return; kitWrite(kp.sid || 's' + Date.now().toString(36), ids); kitDone('Conjunto guardado. Lo propondré completo primero.'); },
   eopen(v) {
+    if (v === 'set') return A.kitpick();
     ed.open = ed.open === v ? '' : v; editor(); if (!ed.open) return;
     // que se vea lo que se acaba de abrir, sin quedar tapado por el botón de guardar
     const f = $('#v-' + v).closest('.fld'), a = f.getBoundingClientRect(), b = sheet.getBoundingClientRect(), over = a.bottom - (b.bottom - 96); if (over > 0) sheet.scrollTop += Math.min(over, a.top - b.top - 12);
   },
-  ecat(v) { for (const k of ['fit', 'len', 'neck']) if (ed.cat !== v) delete ed.i[k]; ed.cat = v; delete ed.conf?.cat; if (ed.i.sub && SUBS[ed.i.sub][0] !== v) delete ed.i.sub; ed.open = ed.i.sub ? '' : 'sub'; editor(); },
+  ecat(v) { if (v === 'conjunto') return A.kitpick(); for (const k of ['fit', 'len', 'neck']) if (ed.cat !== v) delete ed.i[k]; ed.cat = v; delete ed.conf?.cat; if (ed.i.sub && SUBS[ed.i.sub][0] !== v) delete ed.i.sub; ed.open = ed.i.sub ? '' : 'sub'; editor(); },
   esub(v) { const m = SUBS[v][6].split(' '), i = ed.i; if (!m.includes(i.mat)) i.mat = m[0]; Object.assign(i, { sub: v, pat: i.pat || 'liso' }, L.defaults(v, i.mat)); reguess(); delete ed.conf?.sub; ed.open = ''; editor(); },
   esize(v) { ed.i.size = ed.i.size === v ? '' : v; ed.open = ''; editor(); },
   ecol(v) {

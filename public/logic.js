@@ -158,6 +158,7 @@ const L = (() => {
     const { cols: c, tones: t, ...o } = i, l = [...new Set(Array.isArray(c) ? c : [])].filter(k => k !== 'multi' && Object.hasOwn(COLORS, k)).slice(0, 8);
     if (l.length) o.color = l[0]; if (l.length > 1) o.cols = l;
     const n = Object.fromEntries(Object.entries(t || {}).filter(([k, x]) => cols(o).includes(k) && Object.hasOwn(TONE, x) && TONE[x].c === k)); if (Object.keys(n).length) o.tones = n;
+    if ('set' in o && !/^s\w{1,24}$/.test(o.set)) delete o.set;
     // Estilo, corte, largo y escote: solo valores conocidos y que tengan sentido en ese tipo
     if ('styles' in o) { const l = [...new Set(Array.isArray(o.styles) ? o.styles : [])].filter(k => Object.hasOwn(STYLES, k)).slice(0, 4); if (l.length) o.styles = l; else delete o.styles; }
     const p = parts(Object.hasOwn(SUBS, o.sub || '') ? SUBS[o.sub][0] : ''); for (const k of ['fit', 'len', 'neck']) if (k in o && !(p[k] && Object.hasOwn(p[k], o[k] || ''))) delete o[k];
@@ -393,6 +394,24 @@ const L = (() => {
     s -= (used[i.id] || 0) * ({ arriba: 2.4, entero: 2.4, abajo: 1, encima: 0.2, calzado: 0.25, extra: 0.3, bolsos: 0.2, joyeria: 0.3 }[c]);
     return s;
   }
+  // ---------- Conjuntos: prendas que se compraron juntas y comparten el campo set ----------
+  // Las prendas con las que va; vacío si no tiene pareja
+  const mates = (i, items) => i.set ? items.filter(x => x.set === i.set && x.id !== i.id) : [];
+  // Conjuntos que se pueden llevar enteros ahora: id -> tipos de prenda que lo completan
+  function kits(items) {
+    const all = new Map(), out = new Map(); for (const i of items) if (i.set) all.set(i.set, [...(all.get(i.set) || []), i]);
+    for (const [k, l] of all) { const need = new Set(l.map(cat)); if (need.size > 1 && [...need].every(c => l.some(i => cat(i) === c && !i.wash))) out.set(k, { need: [...need], l: l.filter(i => !i.wash) }); }
+    return out;
+  }
+  // De un conjunto de ropa: qué conjuntos lleva enteros (full) y cuáles a medias (split)
+  function kitsIn(set, K) {
+    const full = [], split = []; if (!K.size) return { full, split };
+    const one = set.some(i => cat(i) === 'entero');
+    for (const k of new Set(set.map(i => i.set))) { const q = K.get(k); if (!q) continue; const got = new Set(set.filter(i => i.set === k).map(cat)); (needs(q, one).every(c => got.has(c)) ? full : split).push(k); }
+    return { full, split };
+  }
+  // Con un vestido no hacen falta las piezas de arriba y abajo, y al revés
+  const needs = (q, one) => { const n = q.need, two = n.includes('arriba') || n.includes('abajo'); return !two || !n.includes('entero') ? n : n.filter(c => one ? c !== 'arriba' && c !== 'abajo' : c !== 'entero'); };
   // used: {idPrenda: 0..1} según lo reciente que sea su último uso; T: tendencias
   // X.must: prenda que tiene que salir sí o sí
   // X: {rain: llueve, taste: gustos, seen: conjuntos ya llevados con la misma gente}
@@ -406,26 +425,30 @@ const L = (() => {
     const must = X.must, mc = must && cat(must);
     for (const i of items) if (must && cat(i) === mc ? i.id === must.id : !i.wash) by[cat(i)].push({ i, s: fit(i, o, temp, used, tr ? T : null, X) });
     for (const c in by) by[c].sort((a, b) => b.s - a.s || (a.i.id < b.i.id ? -1 : 1));
+    // Las piezas de un conjunto entran siempre a concurso, para poder proponerlo entero
+    const K = kits(must ? items.filter(i => cat(i) !== mc || i.id === must.id).map(i => i.id === must.id ? { ...i, wash: false } : i) : items), top = (c, n) => K.size ? by[c].filter((x, j) => j < n || K.has(x.i.set)) : by[c].slice(0, n);
     const bases = [];
-    if (mc !== 'entero') for (const a of by.arriba.slice(0, 14)) for (const b of by.abajo.slice(0, 14)) bases.push([a, b]);
-    if (mc !== 'arriba' && mc !== 'abajo') for (const e of by.entero.slice(0, 12)) bases.push([e, { i: null, s: e.s }]); // una pieza cuenta como dos
-    const shoes = by.calzado.length ? by.calzado.slice(0, 8) : [{ i: null, s: -3 }], out = [];
-    for (const b of bases) for (const z of shoes) {
-      const set = [...b, z].filter(x => x.i).map(x => x.i);
+    if (mc !== 'entero') for (const a of top('arriba', 14)) for (const b of top('abajo', 14)) bases.push([a, b]);
+    if (mc !== 'arriba' && mc !== 'abajo') for (const e of top('entero', 12)) bases.push([e, { i: null, s: e.s }]); // una pieza cuenta como dos
+    const shoes = by.calzado.length ? top('calzado', 8) : [{ i: null, s: -3 }], out = [];
+    // kit: conjunto que hay que completar con su chaqueta o sus complementos; vacío, elección libre
+    const build = (b, z, kit, skip) => {
+      const set = [...b, z].filter(x => x.i).map(x => x.i), want = kit ? needs(K.get(kit), !b[1].i) : [];
       let s = b[0].s + b[1].s + z.s * 1.1 + pairs(set, o);
       let best = null;
-      for (const e of by.encima.slice(0, 8)) {
-        if (mc !== 'encima' && set[0].sub === 'traje' && e.i.sub !== 'abrigo') continue;
+      const coat = want.includes('encima'); for (const e of coat ? by.encima.filter(x => x.i.set === kit) : by.encima.slice(0, 8)) {
+        if (skip?.has(e.i.set) && e.i !== must) continue;
+        if (!coat && mc !== 'encima' && set[0].sub === 'traje' && e.i.sub !== 'abrigo') continue;
         const v = e.s + pairs([...set, e.i], o) - pairs(set, o) + (temp === 'frio' ? 4 : temp === 'templado' ? 0.8 : -3);
-        if ((v > 0 || mc === 'encima') && (!best || v > best.v)) best = { v, i: e.i };
+        if ((v > 0 || coat || mc === 'encima') && (!best || v > best.v)) best = { v, i: e.i };
       }
       if (best) { set.push(best.i); s += Math.min(best.v, 2); }
       // Un bolso, una joya y un complemento como mucho, y solo si suman
-      for (const g of o.sport ? [mc].filter(c => ['bolsos', 'joyeria', 'extra'].includes(c)) : ['bolsos', 'joyeria', 'extra']) {
+      for (const g of o.sport && !kit ? [mc].filter(c => ['bolsos', 'joyeria', 'extra'].includes(c)) : ['bolsos', 'joyeria', 'extra']) {
         let ex = null;
-        for (const e of by[g].slice(0, 12)) {
-          const k = e.i.sub;
-          if (g === mc) { ex = { v: 0, i: e.i }; break; }
+        const own = want.includes(g); for (const e of own ? by[g].filter(x => x.i.set === kit) : by[g].slice(0, 12)) {
+          if (skip?.has(e.i.set) && e.i !== must) continue; const k = e.i.sub;
+          if (g === mc || own) { ex = { v: 0, i: e.i }; break; }
           if ((k === 'corbata' || k === 'pajarita') && (o.f < 4 || !['camisa', 'traje'].includes(set[0].sub))) continue;
           if (['bufanda', 'gorro', 'guantes'].includes(k) && temp !== 'frio' || k === 'paraguas' && !X.rain) continue;
           if (k === 'medias' && (temp === 'calor' || !set.some(i => ['vestido', 'fiesta', 'falda', 'faldalarga'].includes(i.sub)))) continue;
@@ -438,7 +461,15 @@ const L = (() => {
       if (tr) s += duo(set);
       s += shape(set, X.style) + accord(set, st);
       if (own2) { const k = baseKey(set); if (X.taste) { s += X.taste.p?.[k] || 0; for (const h of hues(set)) s += X.taste.c?.[h] || 0; } if (X.seen?.has(k)) s -= 4; }
-      out.push({ s, ids: set.map(x => x.id) });
+      const q = kitsIn(set, K); s += q.full.length * 1.5 - q.split.length * 1.5;
+      out.push({ s, ids: set.map(x => x.id), ...q });
+    };
+    const LATE = ['encima', 'bolsos', 'joyeria', 'extra'];
+    for (const b of bases) for (const z of shoes) {
+      if (!K.size) { build(b, z, ''); continue; }
+      const set = [...b, z].filter(x => x.i).map(x => x.i), one = !b[1].i, whole = new Set();
+      for (const [k, q] of K) { const n = needs(q, one), late = n.filter(c => LATE.includes(c)); if (late.length && (late.length < n.length || must?.set === k) && n.every(c => late.includes(c) || set.some(i => i.set === k && cat(i) === c))) { whole.add(k); build(b, z, k); } }
+      build(b, z, '', whole); // y la misma base sin la pieza del conjunto
     }
     out.sort((a, b) => b.s - a.s);
     // Variedad: cada propuesta nueva debe diferenciarse de las anteriores
@@ -454,6 +485,8 @@ const L = (() => {
         }
         if (c.s - p > bs) { bs = c.s - p; bi = k; }
       }
+      // Antes de proponer una pieza suelta de un conjunto, se propone el conjunto entero, salvo que encaje mucho peor con el plan
+      for (const k of out[bi].split) if (!pick.some(p => p.full.includes(k))) { const j = out.findIndex(c => c.full.includes(k)); if (j >= 0 && out[j].s > out[bi].s - 8) { bi = j; break; } }
       pick.push(out.splice(bi, 1)[0]);
     }
     return pick;
@@ -477,16 +510,17 @@ const L = (() => {
   // Cuántas prendas del conjunto son del estilo pedido, sin contar complementos
   const styled = (set, k) => { const m = set.filter(i => MAIN.includes(cat(i)) || cat(i) === 'calzado'); return { n: m.filter(i => styles(i).includes(k)).length, of: m.length }; };
   function pairs(set, o) {
-    let s = 0, pat = 0; const hues = new Set();
+    let s = 0, pat = 0; const hues = new Set(), twin = (i, n) => i.set && set.findIndex(x => x.set === i.set) < n; // la segunda pieza de un conjunto no cuenta como otro estampado
     for (let a = 0; a < set.length; a++) {
-      if (set[a].pat && !['liso', 'bordado'].includes(set[a].pat) || set[a].color === 'multi' || cols(set[a]).length > 2) pat++;
+      if (!twin(set[a], a) && (set[a].pat && !['liso', 'bordado'].includes(set[a].pat) || set[a].color === 'multi' || cols(set[a]).length > 2)) pat++;
       if (COLORS[set[a].color][2] !== null) hues.add(set[a].color);
       for (let b = a + 1; b < set.length; b++) {
+        if (set[a].set && set[a].set === set[b].set) { s += .3; continue; }
         s += match(set[a], set[b]) * 0.6;
         s -= Math.max(0, Math.abs(set[a].formal - set[b].formal) - 1.3) * 0.5;
       }
     }
-    const sh = set.filter(i => glow(i) >= .5).length; if (sh > 1) s -= (sh - 1) * 1.2; // un solo detalle brillante
+    const sh = set.filter((i, n) => glow(i) >= .5 && !twin(i, n)).length; if (sh > 1) s -= (sh - 1) * 1.2; // un solo detalle brillante
     if (pat > 1) s -= (pat - 1) * 1.6;
     if (hues.size > 2) s -= (hues.size - 2) * 1.2;
     if (o.fest && set.some(i => cols(i).some(k => FEST.includes(k)))) s += 1.4;
@@ -634,6 +668,6 @@ const L = (() => {
     }
     return out;
   }
-  return { STYLES, FITS, LENS, NECKS, parts, guess, styles, styled, SHINE, glow, holidays, TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
+  return { mates, kits, kitsIn, STYLES, FITS, LENS, NECKS, parts, guess, styles, styled, SHINE, glow, holidays, TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
 })();
 if (typeof module !== 'undefined') module.exports = L;
