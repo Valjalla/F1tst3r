@@ -75,6 +75,9 @@ const C=[it('sudadera','rosa',{set:'s2'}),it('malla','rosa',{set:'s2'}),it('cami
 const T3=[it('americana','rojo',{set:'s3'}),it('vestir','rojo',{set:'s3'}),it('falda','rojo',{set:'s3'}),it('camisa','blanco'),it('zapatos','negro')];A.equal(L.looks(T3,'trabajo','templado',{},12,TR)[0].full.length,1);
 {const D=[...J,it('vestido','negro')],k=L.kits(D);A.deepEqual(L.kitsIn([D[9],D[0]],k),{full:[],split:['s1']});A.deepEqual(L.kitsIn([D[0],D[1],D[2]],k),{full:['s1'],split:[]});}
 A.equal(L.cleanColors({color:'rojo',set:'<x>'}).set,undefined);A.equal(L.cleanColors({color:'rojo',set:'s1a'}).set,'s1a');}
+// Formalidad «Deportiva»: solo para el deporte o si se marca a mano
+for(const k in L.SUBS)A.equal(L.level(it(k,'negro'))===1.1,!!L.SUBS[k][4],k);A.equal(L.level(it('camiseta','negro',{formal:1})),2);A.equal(L.level(it('camiseta','negro',{formal:1.1})),1.1);A(!L.sport(it('leggings','negro',{formal:2})));
+{const V=[it('camiseta','negro',{formal:1.1}),it('malla','negro'),it('zapatillas','blanco',{formal:1.1}),it('camisa','blanco'),it('vaquero','denim'),it('zapatos','negro')],w=o=>L.looks(V,o,'templado')[0].ids;A.deepEqual(w('deporte').slice(0,3),V.slice(0,3).map(i=>i.id));A(w('casual').includes(V[4].id)&&w('casual').includes(V[2].id));}
 // Formalidad «Fiesta», distinta de «De gala»
 {const V=[it('vestido','rojo',{formal:5}),it('vestido','rojo',{formal:L.PARTY}),it('tacones','negro')],w=o=>L.looks(V,o,'calor')[0].ids;for(const o of ['gala','bodaNoche'])A(w(o).includes(V[0].id),o);for(const o of ['fiesta','discoteca','nochevieja','despedida'])A(w(o).includes(V[1].id),o);
 A.equal(L.defaults('fiesta','seda').formal,L.PARTY);for(const k in L.SUBS)if(!['fiesta','clutch'].includes(k))for(const m in L.MATS)A.notEqual(L.defaults(k,m).formal,L.PARTY,k);}

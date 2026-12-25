@@ -245,13 +245,13 @@ const V = {
     <div class="sec"><h2>Copia de seguridad</h2><p>${S.set.backupAt ? 'Última copia: ' + new Date(S.set.backupAt).toLocaleDateString('es') + '.' : 'Aún no has hecho ninguna.'} Si borras la app del iPhone se borra tu armario, así que guarda una copia en Archivos de vez en cuando.${S.drafts.length ? ' Lo que está por confirmar no entra en la copia.' : ''}</p><div class="row">${framed ? '' : btn('export', 'Guardar copia', 'btn')}${btn('import', 'Recuperar copia', 'btn line')}</div></div>
     ${(n => n ? `<div class="sec"><h2>Fondo blanco</h2><p>${n === 1 ? 'Hay 1 prenda' : `Hay ${n} prendas`} con la foto antigua. Puedes volver a la original desde la ficha de cada una.</p>${btn('whiteall', 'Poner fondo blanco', 'btn')}</div>` : '')(S.items.filter(i => !i.wb).length)}
     ${(t => t ? `<div class="sec"><h2>Lo que se lleva ahora</h2><p>${esc(t.temporada)}. Revisado el ${DF(t.fecha, { day: 'numeric', month: 'long', year: 'numeric' })}. Las propuestas lo tienen en cuenta.</p><ul class="tr">${t.resumen.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Fuentes: ${t.fuentes.map(f => `<a href="${esc(f.u)}" target="_blank" rel="noopener noreferrer">${esc(f.n)}</a>`).join(', ')}.</p></div>` : '')(trend())}
-    <p class="note" style="padding-bottom:20px">Outfitster 1.14. Tiempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
+    <p class="note" style="padding-bottom:20px">Outfitster 1.15. Tiempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
   }
 };
 const empty = () => `<div class="in empty"><img src="logo.svg" alt="" width="150" height="150"><h2>Tu armario está vacío</h2><p>Haz una foto a cada prenda, extendida sobre un fondo liso. Outfitster reconoce qué es y tú solo lo confirmas. También bolsos, joyas y complementos.</p>${btn('add', 'Añadir la primera', 'btn pop')}</div>`;
 // ---------- Filtros ----------
 // Las claves llevan decimal para que se muestren en este orden
-const STY = { '1.0': 'Muy informal', '2.0': 'Informal', '3.0': 'Arreglado', '4.0': 'De vestir', '4.4': 'Fiesta', '5.0': 'De gala' }, sty = i => (i.formal === L.PARTY ? L.PARTY : Math.min(5, Math.max(1, Math.round(i.formal)))).toFixed(1), nm = (o, n) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v[n]]));
+const STY = { '1.1': 'Deportiva', '2.0': 'Informal', '3.0': 'Arreglado', '4.0': 'De vestir', '4.4': 'Fiesta', '5.0': 'De gala' }, sty = i => L.level(i).toFixed(1), nm = (o, n) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v[n]]));
 const FN = {
   cat: { n: 'Tipo', o: { ...CATS, conjunto: 'Conjuntos' }, v: i => [L.cat(i), mates(i).length && 'conjunto'].filter(Boolean) }, sub: { n: 'Subtipo', o: nm(SUBS, 1), v: i => [i.sub] }, color: { n: 'Color', o: nm(COLORS, 0), v: i => L.cols(i) }, tone: { n: 'Tono', o: Object.fromEntries(Object.entries(TONE).map(([k, t]) => [k, t.n])), v: i => L.toneList(i) },
   size: { n: 'Talla', get o() { return Object.fromEntries([...new Set(S.items.map(i => i.size).filter(Boolean))].map(k => [' ' + k, k])); }, sort: (a, b) => L.bySize(a.trim(), b.trim()), v: i => i.size ? [' ' + i.size] : [] },
@@ -306,7 +306,7 @@ function keepEdit() { const i = L.cleanColors(ed.i), n = S.items.findIndex(x => 
 function combine(id, occ) {
   const i = byId(id), t0 = temp(today()), SE = { frio: 'i', templado: 'po', calor: 'v' }, okT = t => [...SE[t]].some(x => (i.sea || 'pvoi').includes(x)), t = okT(t0) ? t0 : Object.keys(SE).find(okT);
   const far = k => Math.abs(OCC[k].f - i.formal), day = dayOcc(today()); // si la prenda no pega con el plan de hoy, el tipo de plan que mejor le va
-  if (!occ) occ = SUBS[i.sub][4] ? 'deporte' : i.formal === L.PARTY && !OCC[day].party ? 'fiesta' : far(day) <= .9 && !OCC[day].sport ? day : ['casual', 'trabajo', 'cenaAmigos', 'cenaElegante', 'gala'].sort((a, b) => far(a) - far(b))[0];
+  if (!occ) occ = L.sport(i) || i.formal === 1.1 ? 'deporte' : i.formal === L.PARTY && !OCC[day].party ? 'fiesta' : far(day) <= .9 && !OCC[day].sport ? day : ['casual', 'trabajo', 'cenaAmigos', 'cenaElegante', 'gala'].sort((a, b) => far(a) - far(b))[0];
   const w = wxOf(today()), list = L.looks(S.items, occ, t, {}, 12, trend(), { must: i, taste: S.set.taste, favs: favs(), rain: t === t0 && !!w && L.rainy(w), xmas: xmas(today()), hallow: hallow(today()) });
   cb = { id, occ, t, now: t === t0, list, n: 0 }; combSheet();
 }

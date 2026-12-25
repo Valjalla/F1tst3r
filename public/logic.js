@@ -3,6 +3,8 @@ const L = (() => {
   // Subtipos: [categoría, nombre, formalidad 1-5, abrigo 1-3, deporte, épocas (p v o i), materiales habituales]
   // Nivel de formalidad «Fiesta»: entre de vestir (4) y de gala (5). Ningún otro valor de serie coincide con él
   const PARTY = 4.4;
+  // Nivel «Deportiva» elegido a mano. Es 1.1 y no 1 para no confundirlo con lo que antes se marcó como «Muy informal»
+  const SPORTY_F = 1.1;
   const SUBS = {
     camiseta: ['arriba', 'Camiseta manga corta', 1.6, 1, 0, 'pv', 'algodon poliester lino'], camisetaml: ['arriba', 'Camiseta manga larga', 1.9, 2, 0, 'poi', 'algodon punto poliester'],
     tirantes: ['arriba', 'Camiseta de tirantes', 1.4, 1, 0, 'v', 'algodon poliester punto'], top: ['arriba', 'Top', 2.6, 1, 0, 'pv', 'algodon seda poliester encaje'],
@@ -72,6 +74,7 @@ const L = (() => {
     if (SUBS[i.sub][4] && i.sub !== 'malla') return ['deportivo'];
     for (const g in HINT) for (const [k, v] of HINT[g][i[g]] || []) add(k, v);
     if (i.mat === 'cuero' && ['arriba', 'abajo', 'entero', 'encima'].includes(c)) add('rockero', 1.2);
+    if (i.formal === SPORTY_F) add('deportivo', 2);
     if (i.color === 'rosa') { add('coquette', .5); add('romantico', .3); }
     if ((i.pat || 'liso') === 'liso' && ['blanco', 'beige', 'gris', 'negro'].includes(i.color)) add('minimalista', .5);
     if (i.len === 'corto' && c === 'arriba') { add('y2k', 1); add('sexy', .4); }
@@ -298,7 +301,10 @@ const L = (() => {
     return m * .65 + all / (a.length * b.length) * .35 + (a.some(p => b.includes(p)) ? .5 : 0);
   }
   const FEST = ['rojo', 'burdeos', 'verde', 'dorado', 'plata'];
-  const sport = i => !!SUBS[i.sub][4];
+  // Ropa de deporte: por su subtipo, salvo que se haya marcado como informal o más
+  const sport = i => !!SUBS[i.sub][4] && !(i.formal >= 2);
+  // Nivel que se enseña, de 1 a 5. El más bajo, «Deportiva», es solo para el deporte: una sudadera o una gorra son informales
+  const level = i => i.formal === PARTY ? PARTY : i.formal === SPORTY_F || i.formal < 1.5 && SUBS[i.sub][4] ? SPORTY_F : Math.min(5, Math.max(2, Math.round(i.formal)));
   const cat = i => SUBS[i.sub][0];
   const NOW = { frio: 'i', templado: 'po', calor: 'v' };
   const WARM = { frio: 2.7, templado: 1.9, calor: 1 };
@@ -381,7 +387,7 @@ const L = (() => {
     if (i.sea && ![...NOW[temp]].some(x => i.sea.includes(x))) s -= c === 'calzado' || c === 'encima' ? 3 : 2;
     if (temp === 'frio' && ['sandalias', 'corto', 'cortodep'].includes(i.sub)) s -= 3;
     if (temp === 'calor' && i.warm === 3) s -= 2;
-    if (sport(i) !== !!o.sport) s -= o.sport ? 2 : X.style === 'deportivo' && o.f <= 2.9 && !o.sober ? .8 : 5;
+    if (sport(i) !== !!o.sport && !(o.sport && i.formal === SPORTY_F)) s -= o.sport ? 2 : X.style === 'deportivo' && o.f <= 2.9 && !o.sober ? .8 : 5;
     if (i.formal === PARTY) s += o.party;
     s += vibe(i, o, X) - bare(i, o.key);
     if (o.sober) s += cols(i).every(k => ['negro', 'marino', 'gris'].includes(k)) ? 0.8 : i.color === 'blanco' && c === 'arriba' ? 0 : -3;
@@ -671,6 +677,6 @@ const L = (() => {
     }
     return out;
   }
-  return { PARTY, mates, kits, kitsIn, STYLES, FITS, LENS, NECKS, parts, guess, styles, styled, SHINE, glow, holidays, TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
+  return { sport, level, PARTY, mates, kits, kitsIn, STYLES, FITS, LENS, NECKS, parts, guess, styles, styled, SHINE, glow, holidays, TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
 })();
 if (typeof module !== 'undefined') module.exports = L;
