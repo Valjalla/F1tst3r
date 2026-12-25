@@ -10,7 +10,7 @@
   "colores": { "marron": 0.7, "burdeos": 0.6, "morado": 0.6, "rosa": 0.5, "rojo": 0.4, "gris": 0.4, "verde": 0.4, "beige": 0.4, "amarillo": 0.3, "marino": 0.2, "dorado": 0.2, "plata": 0.2 },
   "tonos": { "mantequilla": 0.4, "berenjena": 0.3, "chocolate": 0.3, "cereza": 0.3, "chicle": 0.2, "rosabebe": 0.3, "frambuesa": 0.2, "esmeralda": 0.2, "menta": 0.2, "camel": 0.2 },
   "mats": { "ante": 0.6, "encaje": 0.5, "terciopelo": 0.5, "cuero": 0.4, "seda": 0.5, "pana": 0.4, "punto": 0.2 },
-  "pats": { "cuadros": 0.4 },
+  "pats": { "cuadros": 0.4, "rombos": 0.4, "animal": 0.3 },
   "combos": [
     {
       "n": "rojo con marrón chocolate",

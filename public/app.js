@@ -1,7 +1,7 @@
 {
 const $ = s => document.querySelector(s), main = $('#main'), sheet = $('#sheet');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const { SUBS, CATS, COLORS, OCC, MATS, PATS, SEAS, TONES, TONE } = L, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const { SUBS, CATS, COLORS, OCC, MATS, PATS, SEAS, SHINE, TONES, TONE } = L, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const framed = window.top !== window;
 // Se deduce de la dirección usuario.github.io/repositorio, para no escribirla en el código
 const REPO = 'https://github.com' + (location.hostname.endsWith('.github.io') ? '/' + location.hostname.split('.')[0] + '/' + location.pathname.split('/')[1] : '');
@@ -21,7 +21,8 @@ const label = i => i.name || SUBS[i.sub][1];
 const hexOf = i => TONE[i.tones?.[i.color]]?.h || COLORS[i.color]?.[1] || '#999';
 const cname = (i, k) => TONE[i.tones?.[k]]?.n || COLORS[k][0];
 const ctext = i => L.cols(i).map((k, n) => n ? cname(i, k).toLowerCase() : cname(i, k)).join(', ').replace(/, ([^,]+)$/, ' y $1');
-const desc = i => [ctext(i), MATS[i.mat], i.size && 'talla ' + i.size].filter(Boolean).join(', ');
+const desc = i => [ctext(i), MATS[i.mat], shiny(i) && SHINE[i.shine][0].toLowerCase(), i.size && 'talla ' + i.size].filter(Boolean).join(', ');
+const shiny = i => !!i.shine && i.shine !== 'no' && own(SHINE, i.shine);
 const dots = i => L.cols(i).map(k => i.tones?.[k] ? `<i style="background:${TONE[i.tones[k]].h}"></i>` : dot(k)).join('');
 const dot = k => `<i style="background:${k === 'multi' ? 'conic-gradient(#c4252c,#ecc53a,#2e7a4d,#2f6fd0,#74489a,#c4252c)' : COLORS[k][1]}"></i>`;
 
@@ -92,14 +93,21 @@ function tone(im, out, box) {
 }
 
 // ---------- Planes ----------
-let view = 'hoy', sel = today(), picks = null, q = '', F = { cat: [], sub: [], color: [], tone: [], size: [], mat: [], sea: [], pat: [], sty: [], st: [] }, cache = null, booted = today();
+let view = 'hoy', sel = today(), picks = null, q = '', F = { cat: [], sub: [], color: [], tone: [], size: [], mat: [], sea: [], pat: [], shine: [], sty: [], st: [] }, cache = null, booted = today();
 const byId = id => S.items.find(i => i.id === id), pieces = ids => ids.map(byId).filter(Boolean);
 const tripOf = d => S.trips.find(t => d >= t.from && d <= t.to), tripDay = d => tripOf(d)?.days.find(x => x.date === d);
-const wxOf = d => tripOf(d) ? tripOf(d).wx?.[d] : S.wx?.days[d], hourOf = e => e?.time ? +e.time.slice(0, 2) : null;
+const wxOf = d => tripOf(d) ? tripOf(d).wx?.[d] : S.wx?.days[d], hourOf = e => e?.time ? +e.time.slice(0, 2) : e?.hour ?? null, xmas = d => d.slice(5) >= '12-01' || d.slice(5) <= '01-06', hallow = d => ['10-30', '10-31', '11-01'].includes(d.slice(5));
 const temp = (d, hour = null) => S.set.temp || (wxOf(d) ? L.band(wxOf(d), hour) : tripDay(d)?.temp) || month(d), month = d => (m => m >= 11 || m <= 3 ? 'frio' : m >= 6 && m <= 9 ? 'calor' : 'templado')(+d.slice(5, 7));
 const occOf = e => e.occ !== undefined ? { occ: own(OCC, e.occ) ? e.occ : null, sure: true, alt: [] } : L.classify(e, S.set.learned);
-const evs = d => S.events.filter(e => e.date === d).sort((a, b) => a.time < b.time ? -1 : 1);
-const dayOcc = d => S.plans[d + '|occ'] || tripDay(d)?.occ || (L.day(d).getDay() % 6 ? S.set.lab : S.set.fin);
+// Fiestas de España. Si en tu calendario ya hay un plan igual ese día, se usa el tuyo
+const FEST = {}, festYear = y => FEST[y] ||= L.holidays(y).map(h => ({ ...h, id: 'f' + h.date, time: '', src: 'fest' }));
+const festRaw = d => S.set.fest === false ? [] : festYear(+d.slice(0, 4)).filter(h => h.date === d);
+const festOf = d => festRaw(d).map(h => { const k = L.norm(h.title).trim(), l = S.set.learned[k]; return { ...h, occ: l === undefined ? h.occ : own(OCC, l) ? l : null }; });
+const festEv = d => festOf(d).filter(h => h.occ && !S.events.some(e => e.date === d && (occOf(e).occ === h.occ || L.norm(e.title).includes(L.norm(h.title)))));
+const evFind = f => S.events.find(f) || [...new Set([today(), sel].map(d => +d.slice(0, 4)))].flatMap(y => [y, y + 1]).flatMap(festYear).map(h => festOf(h.date)[0]).filter(Boolean).find(f);
+const freeDay = d => festRaw(d).some(h => h.nat) || S.events.some(e => e.date === d && /(^|[^a-z])(festivo|vacaciones|dia libre)([^a-z]|$)/.test(L.norm(e.title)));
+const evs = d => [...S.events.filter(e => e.date === d), ...festEv(d)].sort((a, b) => a.time < b.time ? -1 : 1);
+const dayOcc = d => S.plans[d + '|occ'] || tripDay(d)?.occ || (L.day(d).getDay() % 6 && !freeDay(d) ? S.set.lab : S.set.fin);
 function slots(d) {
   return [{ k: d + '|dia', occ: dayOcc(d), title: null }, ...evs(d).map(e => ({ k: d + '|' + e.id, e, ...occOf(e) }))];
 }
@@ -137,7 +145,7 @@ function plan(d) {
     if (p?.ids && p.ids.every(i => have.has(i))) { if (!p.ok) note(x, p.ids); return { ...s, who: p.who || whoOf(s.e?.title, s.occ), ids: p.ids, ok: p.ok, like: p.like }; }
     const tr = tripOf(x), td = tripDay(x), who = p?.who || whoOf(s.e?.title, s.occ);
     if (!s.e && !p?.n && !p?.no && td?.occ === s.occ && td.ids.length && td.ids.every(i => have.has(i))) { note(x, td.ids); return { ...s, who, ids: td.ids }; }
-    const X = { rain: !!wxOf(x) && L.rainy(wxOf(x)), taste: S.set.taste, seen: seenBy(who, x) }, used = { ...usedOn(x, worn), ...Object.fromEntries((worn[x] || []).map(i => [i, .7])), ...Object.fromEntries(dupes(null, who, x, s.k).map(u => [u.i.id, 1])) }, ask = li => L.looks(li, s.occ, temp(x, hourOf(s.e)), used, 12, trend(), X);
+    const X = { rain: !!wxOf(x) && L.rainy(wxOf(x)), taste: S.set.taste, seen: seenBy(who, x), xmas: xmas(x), hallow: hallow(x) }, used = { ...usedOn(x, worn), ...Object.fromEntries((worn[x] || []).map(i => [i, .7])), ...Object.fromEntries(dupes(null, who, x, s.k).map(u => [u.i.id, 1])) }, ask = li => L.looks(li, s.occ, temp(x, hourOf(s.e)), used, 12, trend(), X);
     // De viaje, solo con lo que va en la maleta
     let list = tr ? ask(S.items.filter(i => tr.list.includes(i.id))) : []; if (!list.length) list = ask(S.items);
     if (p?.no) { const li = list.filter(l => !p.no.includes(L.baseKey(pieces(l.ids)))); if (li.length) list = li; }
@@ -187,7 +195,7 @@ const V = {
     if (tab === 'mis') return misHTML();
     const t = today(), days = [...Array(7)].map((_, i) => L.add(t, i));
     const wk = days.map(d => `<button type="button" data-a="day" data-v="${d}" aria-pressed="${d === sel}" class="${evs(d).some(e => occOf(e).occ) ? 'has' : ''}">${DF(d, { weekday: 'short' })}<b>${+d.slice(8)}</b></button>`).join('');
-    const head = `<header class="wk"><div class="in"><img class="logo" src="logo.svg" alt="Outfitster" width="60" height="60"><h1>${sel === t ? 'Hoy' : sel === L.add(t, 1) ? 'Mañana' : cap(DF(sel, { weekday: 'long' }))}</h1><p>${cap(DF(sel, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>${wxLine(sel)}<div class="week">${wk}</div></div></header>`;
+    const head = `<header class="wk"><div class="in"><img class="logo" src="logo.svg" alt="Outfitster" width="60" height="60"><h1>${sel === t ? 'Hoy' : sel === L.add(t, 1) ? 'Mañana' : cap(DF(sel, { weekday: 'long' }))}</h1><p>${cap(DF(sel, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>${festRaw(sel).length ? `<p class="wx">${festRaw(sel).map(h => esc(h.title) + (h.nat ? ', festivo nacional' : '')).join('. ')}</p>` : ''}${wxLine(sel)}<div class="week">${wk}</div></div></header>`;
     if (!S.items.length) return head + (S.drafts.length ? pend() : empty());
     const seg = segHTML();
     const P = plan(sel), main = P.filter(s => s.e), day = P.filter(s => !s.e), minor = slots(sel).filter(s => s.e && !s.occ);
@@ -203,23 +211,25 @@ const V = {
     <div id="grid">${grid()}</div></div>${picks ? `<div class="bar">${btn('pickdel', picks.sure ? 'Sí, eliminar ' + picks.ids.size : 'Eliminar ' + picks.ids.size, 'btn danger')}</div>` : ''}`;
   },
   agenda() {
-    const li = S.events.filter(e => e.date >= today()).sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1).slice(0, 60);
+    const F0 = []; for (let d = today(), n = 0; n < 92; n++, d = L.add(d, 1)) F0.push(...festOf(d).filter(h => !S.events.some(e => e.date === d && L.norm(e.title).includes(L.norm(h.title)))));
+    const li = [...S.events.filter(e => e.date >= today()), ...F0].sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1).slice(0, 60);
     return `<header><div class="in top"><div><h1>Agenda</h1><p>${S.set.cal ? (S.set.calAt ? 'Calendario actualizado el ' + new Date(S.set.calAt).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Calendario pendiente de leer') : 'Sin calendario conectado'}</p></div>${btn('newev', 'Añadir plan', 'btn pop')}</div></header><div class="in">
     ${S.set.cal ? `<div class="row" style="padding-top:16px">${btn('sync', 'Leer ahora', 'btn line')}${btn('cal', 'Cambiar enlace', 'x')}</div>` : `<div class="sec"><h2>Conecta tu calendario</h2><p>Google, Apple u Outlook. La app lee los planes y prepara la ropa para cada uno.</p>${btn('cal', 'Conectar calendario', 'btn')}</div>`}
     ${S.trips.filter(t => t.to >= today()).sort((a, b) => a.from < b.from ? -1 : 1).map(t => `<button type="button" class="pend" data-a="tripsee" data-v="${esc(t.id)}"><span><b>Maleta: ${esc(t.dest)}</b><small>${DF(t.from, { day: 'numeric', month: 'short' })} a ${DF(t.to, { day: 'numeric', month: 'short' })}</small></span><em>Ver</em></button>`).join('')}
-    ${li.length ? li.map(e => { const o = occOf(e); return `<button type="button" class="ev" data-a="ev" data-v="${esc(e.id)}"><time>${cap(DF(e.date, { weekday: 'short' }))}<b>${+e.date.slice(8)}</b>${DF(e.date, { month: 'short' })}</time><span>${esc(e.title)}<small>${esc([e.time, o.occ ? OCC[o.occ].n + (o.sure ? '' : ' (por confirmar)') : 'Sin ropa especial'].filter(Boolean).join(' · '))}</small></span></button>`; }).join('') : '<p class="note">No hay planes próximos. Prueba a escribir «Cena de Navidad de empresa el viernes a las 21:00».</p>'}</div>`;
+    ${li.length ? li.map(e => { const o = occOf(e); return `<button type="button" class="ev" data-a="ev" data-v="${esc(e.id)}"><time>${cap(DF(e.date, { weekday: 'short' }))}<b>${+e.date.slice(8)}</b>${DF(e.date, { month: 'short' })}</time><span>${esc(e.title)}<small>${esc([e.time, e.nat && 'Festivo nacional', o.occ ? OCC[o.occ].n + (o.sure ? '' : ' (por confirmar)') : e.src === 'fest' ? !e.nat && 'Fecha señalada' : 'Sin ropa especial'].filter(Boolean).join(' · '))}</small></span></button>`; }).join('') : '<p class="note">No hay planes próximos. Prueba a escribir «Cena de Navidad de empresa el viernes a las 21:00».</p>'}</div>`;
   },
   ajustes() {
     const T = { '': S.set.city ? 'Según el tiempo' : 'Según el mes', frio: 'Frío', templado: 'Templado', calor: 'Calor' };
     return `<header><div class="in"><h1>Ajustes</h1><p>Tus fotos y datos se guardan solo en este dispositivo.</p></div></header><div class="in">
     <div class="sec"><h2>Tu día a día</h2><p>Qué sueles necesitar cuando no hay planes.</p><div class="two"><div><label class="l" for="s-lab">De lunes a viernes</label><select id="s-lab" data-s="lab">${opt(OCCN, S.set.lab)}</select></div><div><label class="l" for="s-fin">Fin de semana</label><select id="s-fin" data-s="fin">${opt(OCCN, S.set.fin)}</select></div></div><fieldset><legend>Temperatura</legend><div class="wrap">${Object.entries(T).map(([k, n]) => btn('temp', n, 'chip', k).replace('>', ` aria-pressed="${S.set.temp === k}">`)).join('')}</div></fieldset></div>
+    <div class="sec"><h2>Fiestas de España</h2><p>Las nacionales y otras fechas señaladas, como Nochebuena, Nochevieja o San Valentín, salen solas en tu agenda. En un festivo nacional se usa la ropa de fin de semana. Las de tu comunidad y tu municipio puedes añadirlas como plan, por ejemplo «Festivo el 9 de octubre».</p><div class="wrap">${chip('fest', '1', 'Mostrar', S.set.fest !== false)}${chip('fest', '', 'Ocultar', S.set.fest === false)}</div></div>
     <div class="sec"><h2>El tiempo</h2><p>${S.set.city ? `Previsión de ${esc(S.set.city.n)}${S.wx ? ', actualizada el ' + new Date(S.wx.at).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ', pendiente de leer'}.` : 'Dime tu ciudad y las propuestas tendrán en cuenta la temperatura y la lluvia.'}</p><div class="row">${btn('city', S.set.city ? 'Cambiar ciudad' : 'Elegir ciudad', 'btn')}${S.set.city ? btn('uncity', 'Quitar', 'btn line') : ''}</div></div>
     <div class="sec"><h2>Mi gente</h2><p>Apunta a quien quieras, si quieres, para saber qué te has puesto con cada persona. Te aviso si repites ropa con la misma en menos de 3 meses. Los nombres se guardan solo en este móvil.</p>${Object.entries(PCAT).map(([c, n]) => { const l = S.people.filter(p => p.cat === c); return l.length ? `<p class="full sub">${n}</p><div class="wrap">${l.map(p => btn('psee', esc(p.n), 'chip', p.id)).join('')}</div>` : ''; }).join('')}<div class="row" style="margin-top:14px">${btn('psee', 'Añadir persona', 'btn')}</div></div>
     <div class="sec"><h2>Tus gustos</h2><p>${S.set.taste?.n ? `He aprendido de ${S.set.taste.n === 1 ? '1 respuesta tuya' : S.set.taste.n + ' respuestas tuyas'}. Se guarda solo en este móvil.` : 'Marca «Me gusta» o «No me lo pondría» en las propuestas y acertaré cada vez más.'}</p>${S.set.taste?.n ? btn('untaste', 'Olvidar mis gustos', 'btn line') : ''}</div>
     <div class="sec"><h2>Copia de seguridad</h2><p>${S.set.backupAt ? 'Última copia: ' + new Date(S.set.backupAt).toLocaleDateString('es') + '.' : 'Aún no has hecho ninguna.'} Si borras la app del iPhone se borra tu armario, así que guarda una copia en Archivos de vez en cuando.${S.drafts.length ? ' Lo que está por confirmar no entra en la copia.' : ''}</p><div class="row">${framed ? '' : btn('export', 'Guardar copia', 'btn')}${btn('import', 'Recuperar copia', 'btn line')}</div></div>
     ${(n => n ? `<div class="sec"><h2>Fondo blanco</h2><p>${n === 1 ? 'Hay 1 prenda' : `Hay ${n} prendas`} con la foto antigua. Puedes volver a la original desde la ficha de cada una.</p>${btn('whiteall', 'Poner fondo blanco', 'btn')}</div>` : '')(S.items.filter(i => !i.wb).length)}
     ${(t => t ? `<div class="sec"><h2>Lo que se lleva ahora</h2><p>${esc(t.temporada)}. Revisado el ${DF(t.fecha, { day: 'numeric', month: 'long', year: 'numeric' })}. Las propuestas lo tienen en cuenta.</p><ul class="tr">${t.resumen.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Fuentes: ${t.fuentes.map(f => `<a href="${esc(f.u)}" target="_blank" rel="noopener noreferrer">${esc(f.n)}</a>`).join(', ')}.</p></div>` : '')(trend())}
-    <p class="note" style="padding-bottom:20px">Outfitster 1.9. Tiempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
+    <p class="note" style="padding-bottom:20px">Outfitster 1.10. Tiempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>. El reconocimiento de prendas funciona dentro del móvil, con modelos de código abierto.</p></div>`;
   }
 };
 const empty = () => `<div class="in empty"><img src="logo.svg" alt="" width="150" height="150"><h2>Tu armario está vacío</h2><p>Haz una foto a cada prenda, extendida sobre un fondo liso. Outfitster reconoce qué es y tú solo lo confirmas. También bolsos, joyas y complementos.</p>${btn('add', 'Añadir la primera', 'btn pop')}</div>`;
@@ -228,13 +238,13 @@ const STY = { 1: 'Muy informal', 2: 'Informal', 3: 'Arreglado', 4: 'De vestir', 
 const FN = {
   cat: { n: 'Tipo', o: CATS, v: i => [L.cat(i)] }, sub: { n: 'Subtipo', o: nm(SUBS, 1), v: i => [i.sub] }, color: { n: 'Color', o: nm(COLORS, 0), v: i => L.cols(i) }, tone: { n: 'Tono', o: Object.fromEntries(Object.entries(TONE).map(([k, t]) => [k, t.n])), v: i => L.toneList(i) },
   size: { n: 'Talla', get o() { return Object.fromEntries([...new Set(S.items.map(i => i.size).filter(Boolean))].map(k => [' ' + k, k])); }, sort: (a, b) => L.bySize(a.trim(), b.trim()), v: i => i.size ? [' ' + i.size] : [] },
-  mat: { n: 'Material', o: MATS, v: i => [i.mat] }, sea: { n: 'Época', o: SEAS, v: i => [...(i.sea || 'pvoi')] }, pat: { n: 'Estampado', o: PATS, v: i => [i.pat || 'liso'] },
+  mat: { n: 'Material', o: MATS, v: i => [i.mat] }, sea: { n: 'Época', o: SEAS, v: i => [...(i.sea || 'pvoi')] }, pat: { n: 'Estampado', o: PATS, v: i => [i.pat || 'liso'] }, shine: { n: 'Brillos', o: nm(SHINE, 0), v: i => [shiny(i) ? i.shine : 'no'] },
   sty: { n: 'Estilo', o: STY, v: i => [sty(i)] }, st: { n: 'Estado', o: { fav: 'Favoritas', wash: 'Lavando', free: 'Disponibles' }, v: i => [i.fav && 'fav', i.wash ? 'wash' : 'free'].filter(Boolean) }
 };
 function found(skip) {
   const words = L.norm(q).split(/\s+/).filter(Boolean);
   return S.items.filter(i => Object.entries(F).every(([g, v]) => g === skip || !v.length || FN[g].v(i).some(x => v.includes(x)))
-    && (!words.length || (h => { const tk = h.split(/[\s,]+/); return words.every(w => w.length < 3 || /^\d/.test(w) ? tk.includes(w) || tk.some(x => /\d\//.test(x) && x.startsWith(w)) : h.includes(w) || w.length > 3 && w.endsWith('s') && h.includes(w.replace(/e?s$/, ''))); })(L.norm([i.name, SUBS[i.sub][1], CATS[L.cat(i)], ...L.cols(i).map(k => COLORS[k][0]), ...L.toneList(i).map(k => TONE[k].n), MATS[i.mat], PATS[i.pat], i.size && 'talla ' + i.size, ...[...(i.sea || '')].map(s => SEAS[s])].join(' ')))));
+    && (!words.length || (h => { const tk = h.split(/[\s,]+/); return words.every(w => w.length < 3 || /^\d/.test(w) ? tk.includes(w) || tk.some(x => /\d\//.test(x) && x.startsWith(w)) : h.includes(w) || w.length > 3 && w.endsWith('s') && h.includes(w.replace(/e?s$/, ''))); })(L.norm([i.name, SUBS[i.sub][1], CATS[L.cat(i)], ...L.cols(i).map(k => COLORS[k][0]), ...L.toneList(i).map(k => TONE[k].n), MATS[i.mat], PATS[i.pat], shiny(i) && 'brillo brillos ' + SHINE[i.shine][0], i.size && 'talla ' + i.size, ...[...(i.sea || '')].map(s => SEAS[s])].join(' ')))));
 }
 const grid = () => { const li = found().sort((a, b) => b.at - a.at); return `<p class="count">${li.length === 1 ? '1 prenda' : li.length + ' prendas'}</p>` + (li.length ? `<div class="grid">${li.map(i => `<button type="button" class="g${i.wash ? ' off' : ''}" data-a="${picks ? 'pick' : 'edit'}" data-v="${esc(i.id)}"${picks ? ` aria-pressed="${picks.ids.has(i.id)}"` : ''}><span class="t" style="--c:${hexOf(i)}">${pic(i)}${i.wash ? '<span class="lock">Lavando</span>' : ''}</span><b>${esc(label(i))}</b><small>${esc(desc(i))}</small></button>`).join('')}</div>` : (c => c && !q && Object.values(F).flat().length === 1 ? `<div class="none"><p>Aún no tienes nada en ${CATS[c].toLowerCase()}.</p>${btn('add', 'Añadir fotos', 'btn pop')}</div>` : `<div class="none"><p>Nada coincide con lo que buscas.</p>${btn('fclear', 'Quitar filtros', 'btn line')}</div>`)(F.cat[0])); };
 const filterSheet = () => { const top = sheet.open ? sheet.scrollTop : 0;
@@ -247,8 +257,12 @@ function render() {
   $('#nav').innerHTML = tab('hoy') + tab('armario') + `<button type="button" class="plus" data-a="add" aria-label="Añadir prenda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>` + tab('agenda') + tab('ajustes');
 }
 let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3600); };
-const show = (title, html) => { sheet.innerHTML = `<div class="in"><div class="hd"><h2>${title}</h2>${btn('close', 'Cerrar', 'x')}</div>${html}</div>`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; };
-const close = () => sheet.close();
+const show = (title, html) => { sheet.innerHTML = `<div class="in"><div class="hd"><h2>${title}</h2>${btn('close', 'Cerrar', 'x')}</div>${html}</div>`; if (!sheet.open) { lock(); sheet.showModal(); } sheet.scrollTop = 0; };
+const close = () => { sheet.close(); unlock(); };
+// Con una hoja abierta la página de detrás se queda fija: en el iPhone, si está desplazada, los toques pueden caer donde no toca
+let lockY = null;
+const lock = () => { if (lockY !== null) return; lockY = scrollY; document.body.style.top = -lockY + 'px'; document.documentElement.classList.add('lock'); };
+const unlock = () => { if (lockY === null) return; const y = lockY; lockY = null; document.documentElement.classList.remove('lock'); document.body.style.top = ''; scrollTo(0, y); };
 
 // ---------- Ficha de prenda ----------
 let ed = null;
@@ -270,7 +284,7 @@ function combine(id, occ) {
   const i = byId(id), t0 = temp(today()), SE = { frio: 'i', templado: 'po', calor: 'v' }, okT = t => [...SE[t]].some(x => (i.sea || 'pvoi').includes(x)), t = okT(t0) ? t0 : Object.keys(SE).find(okT);
   const far = k => Math.abs(OCC[k].f - i.formal), day = dayOcc(today()); // si la prenda no pega con el plan de hoy, el tipo de plan que mejor le va
   if (!occ) occ = SUBS[i.sub][4] ? 'deporte' : far(day) <= .9 && !OCC[day].sport ? day : ['casual', 'trabajo', 'cenaAmigos', 'cenaElegante', 'gala'].sort((a, b) => far(a) - far(b))[0];
-  const w = wxOf(today()), list = L.looks(S.items, occ, t, {}, 12, trend(), { must: i, taste: S.set.taste, rain: t === t0 && !!w && L.rainy(w) });
+  const w = wxOf(today()), list = L.looks(S.items, occ, t, {}, 12, trend(), { must: i, taste: S.set.taste, rain: t === t0 && !!w && L.rainy(w), xmas: xmas(today()), hallow: hallow(today()) });
   cb = { id, occ, t, now: t === t0, list, n: 0 }; combSheet();
 }
 function combSheet() {
@@ -284,23 +298,28 @@ function combSheet() {
     : `<p class="note">Para combinarla necesito ${need.join(' y ') || 'más prendas'} en tu armario y que no ${need.length > 1 ? 'estén' : 'esté'} en la lavadora.</p><div class="foot row">${btn('combback', 'Volver a la prenda', 'btn line', cb.id)}</div>`}`);
 }
 function editor() {
-  const top = sheet.open ? sheet.scrollTop : 0, i = ed.i, c = ed.cat, cf = ed.conf || {}, subs = Object.fromEntries(Object.entries(SUBS).filter(([, s]) => s[0] === c).map(([k, s]) => [k, s[1]]));
+  const i = ed.i, c = ed.cat, cf = ed.conf || {}, subs = Object.fromEntries(Object.entries(SUBS).filter(([, s]) => s[0] === c).map(([k, s]) => [k, s[1]]));
   const R = [['cat', 'Tipo', CATS[c], () => press('ecat', CATS, c)]];
   if (c) R.push(['sub', 'Subtipo', i.sub && SUBS[i.sub][1], () => press('esub', subs, i.sub)]);
   R.push(['color', L.cols(i).length > 1 ? 'Colores' : 'Color', dots(i) + esc(ctext(i)), () => colorPick(i)]);
   if (i.sub) R.push(['size', 'Talla', esc(i.size || ''), () => `<label class="l full" for="e-size">Escríbela o elige una</label><input type="text" id="e-size" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Por ejemplo, 32/34" value="${esc(i.size || '')}">` + L.sizes(c, i.sub).map(k => chip('esize', k, k, k === i.size)).join('')]);
   if (i.sub) R.push(['mat', 'Material', MATS[i.mat], () => press('emat', MATS, i.mat)], ['sea', 'Época', i.sea.length === 4 ? 'Todo el año' : [...i.sea].map(s => SEAS[s]).join(', '), () => press('esea', SEAS, [...i.sea])],
-    ['pat', 'Estampado', PATS[i.pat], () => press('epat', PATS, i.pat)], ['sty', 'Estilo', STY[sty(i)], () => press('eform', STY, sty(i))], ['warm', 'Abrigo', WARMN[i.warm], () => press('ewarm', WARMN, i.warm)]);
-  show(ed.isNew ? 'Revisa la prenda' : esc(label(i)), `${shot(i)}
-  <div class="row mid">${btn('cut', i.cut ? 'Usar foto original' : 'Poner fondo blanco', 'btn line')}${ed.isNew ? '' : chip('eflag', 'fav', 'Favorita', i.fav) + chip('eflag', 'wash', 'Lavando', i.wash)}</div>
-  ${ed.isNew ? '' : `<div class="row mid">${btn('comb', 'Combínamelo', 'btn pop')}</div>`}
-  ${ed.isNew ? '' : (u => `<p class="hint">${u ? `Te la has puesto ${u.n === 1 ? 'una vez' : u.n + ' veces'}. La última, el ${DF(u.last, { day: 'numeric', month: 'long' })}.` : 'Aún no has apuntado que te la hayas puesto.'}</p>`)(uses()[i.id])}${ed.isNew ? '' : wornHTML(i.id)}
-  ${ed.isNew ? `<p class="hint">${rev.done + S.drafts.length > 1 ? `<b>${rev.done + 1} de ${rev.done + S.drafts.length}.</b> ` : ''}${ed.fail ? 'No he podido analizar la foto. Elige tú los datos.' : 'He rellenado esto a partir de la foto. Toca lo que no cuadre para cambiarlo.'}</p>` : ''}
-  <div class="rows">${R.map(([k, n, v, o]) => { const op = ed.open === k; return `<div class="fld"><button type="button" data-a="eopen" data-v="${k}" aria-expanded="${op}"><span>${n}</span><b id="v-${k}">${v || (k === 'size' ? 'Añadir' : 'Elegir')}</b>${cf[k] < ({ mat: .5, pat: .5 }[k] || .6) ? '<em>Compruébalo</em>' : ''}</button>${op ? `<div class="wrap">${o()}</div>` : ''}</div>`; }).join('')}</div>
-  ${i.sub ? `<label class="l" for="e-name" style="margin-top:18px">Nombre, si quieres</label><input type="text" id="e-name" maxlength="50" autocomplete="off" value="${esc(i.name || '')}">` : ''}
-  ${ed.isNew ? `<div class="kill">${btn('drop', 'Descartar esta foto', 'btn danger')}</div>` : `<div class="kill">${btn('del', ed.sure ? 'Sí, eliminar para siempre' : 'Eliminar prenda', 'btn danger')}${ed.sure ? btn('delno', 'No eliminar', 'btn line') : ''}</div>`}
-  <div class="foot row">${ed.isNew && S.drafts.length > 1 ? btn('skip', 'Más tarde', 'btn line') : ''}<button type="button" class="btn pop" data-a="esave"${i.sub ? '' : ' disabled'}>${ed.isNew ? 'Confirmar y añadir' : 'Guardar cambios'}</button></div>`);
-  sheet.scrollTop = top;
+    ['pat', 'Estampado', PATS[i.pat], () => press('epat', PATS, i.pat)], ['shine', 'Brillos', SHINE[shiny(i) ? i.shine : 'no'][0], () => press('eshine', nm(SHINE, 0), shiny(i) ? i.shine : 'no')], ['sty', 'Estilo', STY[sty(i)], () => press('eform', STY, sty(i))], ['warm', 'Abrigo', WARMN[i.warm], () => press('ewarm', WARMN, i.warm)]);
+  const P = {
+    shot: shot(i),
+    flags: `<div class="row mid">${btn('cut', i.cut ? 'Usar foto original' : 'Poner fondo blanco', 'btn line')}${ed.isNew ? '' : chip('eflag', 'fav', 'Favorita', i.fav) + chip('eflag', 'wash', 'Lavando', i.wash)}</div>${ed.isNew ? '' : `<div class="row mid">${btn('comb', 'Combínamelo', 'btn pop')}</div>`}`,
+    hint: ed.isNew ? `<p class="hint">${rev.done + S.drafts.length > 1 ? `<b>${rev.done + 1} de ${rev.done + S.drafts.length}.</b> ` : ''}${ed.fail ? 'No he podido analizar la foto. Elige tú los datos.' : 'He rellenado esto a partir de la foto. Toca lo que no cuadre para cambiarlo.'}</p>` : '<p class="hint">Toca un dato para cambiarlo. Se guarda al cerrar.</p>',
+    rows: `<div class="rows">${R.map(([k, n, v, o]) => { const op = ed.open === k; return `<div class="fld"><button type="button" data-a="eopen" data-v="${k}" aria-expanded="${op}"><span>${n}</span><b id="v-${k}">${v || (k === 'size' ? 'Añadir' : 'Elegir')}</b>${cf[k] < ({ mat: .5, pat: .5 }[k] || .6) ? '<em>Compruébalo</em>' : ''}</button>${op ? `<div class="wrap">${o()}</div>` : ''}</div>`; }).join('')}</div>`,
+    name: i.sub ? `<label class="l" for="e-name" style="margin-top:18px">Nombre, si quieres</label><input type="text" id="e-name" maxlength="50" autocomplete="off" value="${esc(i.name || '')}">` : '',
+    worn: ed.isNew ? '' : wornHTML(i.id),
+    kill: ed.isNew ? `<div class="kill">${btn('drop', 'Descartar esta foto', 'btn danger')}</div>` : `<div class="kill">${btn('del', ed.sure ? 'Sí, eliminar para siempre' : 'Eliminar prenda', 'btn danger')}${ed.sure ? btn('delno', 'No eliminar', 'btn line') : ''}</div>`,
+    foot: `<div class="foot row">${ed.isNew && S.drafts.length > 1 ? btn('skip', 'Más tarde', 'btn line') : ''}<button type="button" class="btn pop" data-a="esave"${i.sub ? '' : ' disabled'}>${ed.isNew ? 'Confirmar y añadir' : 'Guardar cambios'}</button></div>`
+  };
+  // Si la ficha ya está en pantalla solo se cambia lo que varía, sin rehacerla: así no salta el desplazamiento ni se pierden toques
+  const key = (ed.isNew ? 'n' : 'e') + i.id, live = sheet.open && $('#ed-rows') && $('#ed-rows').dataset.k === key && ed.parts;
+  if (live) { for (const k in P) if (k !== 'foot' && (k === 'name' ? !P.name !== !ed.parts.name : P[k] !== ed.parts[k])) $('#ed-' + k).innerHTML = P[k]; if (P.foot !== ed.parts.foot) $('#ed-foot').outerHTML = P.foot.replace('<div', '<div id="ed-foot"'); }
+  else show(ed.isNew ? 'Revisa la prenda' : esc(label(i)), Object.keys(P).filter(k => k !== 'foot').map(k => `<div id="ed-${k}" data-k="${esc(key)}">${P[k]}</div>`).join('') + P.foot.replace('<div', '<div id="ed-foot"'));
+  ed.parts = P;
 }
 // ---------- Lote de fotos: primero se guardan, luego se analizan y al final se confirman ----------
 // Lo pendiente vive en la base de datos con draft: 1, así que no se pierde al cerrar la app
@@ -552,7 +571,7 @@ const A = {
     try { const c = (await places(dest))[0]; if (c) { name = c.n; note = `Previsión de ${c.n}, ${c.more}.`; wx = await forecast(c); } else note = 'No encuentro ese destino, así que uso la temperatura habitual del mes.'; } catch { note = 'Sin previsión del tiempo: uso la temperatura habitual del mes.'; wx = {}; }
     const dates = []; for (let d = from; d <= to; d = L.add(d, 1)) dates.push(d);
     const got = dates.filter(d => wx[d]); if (Object.keys(wx).length && !got.length) note = 'Aún no hay previsión para esas fechas: uso la temperatura habitual del mes.'; else if (got.length && got.length < dates.length) note += ' Solo cubre los primeros días.'; if (manual) note = 'Temperatura elegida por ti.';
-    const T = (d, h) => manual || (wx[d] ? L.band(wx[d], h) : got.length ? L.band(wx[got[got.length - 1]], h) : month(d)), day = (d, o, more = {}) => ({ date: d, occ: o, temp: T(d, more.h ?? null), rain: !!wx[d] && L.rainy(wx[d]), ...more });
+    const T = (d, h) => manual || (wx[d] ? L.band(wx[d], h) : got.length ? L.band(wx[got[got.length - 1]], h) : month(d)), day = (d, o, more = {}) => ({ date: d, occ: o, temp: T(d, more.h ?? null), rain: !!wx[d] && L.rainy(wx[d]), xmas: xmas(d), ...more });
     const days = dates.map((d, i) => day(d, dates.length > 1 && (!i || i === dates.length - 1) ? 'viaje' : occ));
     for (const d of dates) for (const e of evs(d)) { const o = occOf(e).occ; if (o && o !== 'viaje') days.push({ ...day(d, o, { h: hourOf(e) }), date: '', title: e.title }); }
     for (const o of extra) days.push({ ...day(dates[dates.length >> 1], o), date: '' });
@@ -566,11 +585,16 @@ const A = {
     show('Cambiar por', `${li.length ? `<div class="grid" style="margin:0">${li.map(x => `<button type="button" class="g" data-a="swapto" data-v="${esc(k)}" data-i="${esc(i.id)}" data-j="${esc(x.id)}"><span class="t" style="--c:${hexOf(x)}">${pic(x)}</span><b>${esc(label(x))}</b><small>${esc(desc(x))}</small></button>`).join('')}</div>` : '<p>No tienes otra opción de este tipo.</p>'}${['encima', 'extra', 'bolsos', 'joyeria'].includes(c) ? `<div class="foot row"><button type="button" class="btn line" data-a="swapto" data-v="${esc(k)}" data-i="${esc(i.id)}" data-j="">Quitar del conjunto</button></div>` : ''}`);
   },
   swapto(k, b) { S.plans[k] = { ...S.plans[k], like: 0, ids: planFor(k).ids.map(x => x === b.dataset.i ? b.dataset.j : x).filter(Boolean) }; save('plans'); close(); touch(); },
-  occ(v) { const [id, o] = v.split('|'); learn(S.events.find(e => e.id === id), o); touch(); },
-  pickocc(k) { const e = S.events.find(e => k.endsWith('|' + e.id)); if (e) return evSheet(e); const d = k.slice(0, 10); show('Plan del día', `<label class="l" for="d-occ">¿Para qué te vistes?</label><select id="d-occ" data-day="${d}">${opt(OCCN, dayOcc(d))}</select>`); },
+  occ(v) { const [id, o] = v.split('|'); learn(evFind(e => e.id === id), o); touch(); },
+  pickocc(k) { const e = evFind(e => k.endsWith('|' + e.id)); if (e) return evSheet(e); const d = k.slice(0, 10); show('Plan del día', `<label class="l" for="d-occ">¿Para qué te vistes?</label><select id="d-occ" data-day="${d}">${opt(OCCN, dayOcc(d))}</select>`); },
+  fest(v) { S.set.fest = !!v; save('set'); touch(); },
   temp(v) { S.set.temp = v; save('set'); touch(); },
   edit(v) { allWorn = false; const i = S.items.find(x => x.id === v); ed = { i: { ...i, sea: i.sea || 'pvoi', pat: i.pat || 'liso', mat: i.mat || SUBS[i.sub][6].split(' ')[0] }, cat: L.cat(i), open: '' }; editor(); sheet.scrollTop = 0; },
-  eopen(v) { ed.open = ed.open === v ? '' : v; editor(); },
+  eopen(v) {
+    ed.open = ed.open === v ? '' : v; editor(); if (!ed.open) return;
+    // que se vea lo que se acaba de abrir, sin quedar tapado por el botón de guardar
+    const f = $('#v-' + v).closest('.fld'), a = f.getBoundingClientRect(), b = sheet.getBoundingClientRect(), over = a.bottom - (b.bottom - 96); if (over > 0) sheet.scrollTop += Math.min(over, a.top - b.top - 12);
+  },
   ecat(v) { ed.cat = v; delete ed.conf?.cat; if (ed.i.sub && SUBS[ed.i.sub][0] !== v) delete ed.i.sub; ed.open = ed.i.sub ? '' : 'sub'; editor(); },
   esub(v) { const m = SUBS[v][6].split(' '), i = ed.i; if (!m.includes(i.mat)) i.mat = m[0]; Object.assign(i, { sub: v, pat: i.pat || 'liso' }, L.defaults(v, i.mat)); delete ed.conf?.sub; ed.open = ''; editor(); },
   esize(v) { ed.i.size = ed.i.size === v ? '' : v; ed.open = ''; editor(); },
@@ -591,7 +615,7 @@ const A = {
     S.plans[d + '|occ'] = cb.occ; S.plans[d + '|dia'] = { ids, ok: true, lk: 1, t: '', occ: cb.occ, who: whoOf('', cb.occ) }; save('plans', 'set'); view = 'hoy'; sel = d; close(); touch(); scrollTo(0, 0); toast('Apuntado como conjunto de hoy.');
   }, emat(v) { ed.i.mat = v; delete ed.conf?.mat; Object.assign(ed.i, L.defaults(ed.i.sub, v)); ed.open = ''; editor(); },
   esea(v) { const s = ed.i.sea.includes(v) ? ed.i.sea.replace(v, '') : ed.i.sea + v; if (s) ed.i.sea = [...'pvoi'].filter(x => s.includes(x)).join(''); editor(); },
-  epat(v) { ed.i.pat = v; delete ed.conf?.pat; ed.open = ''; editor(); }, eform(v) { ed.i.formal = +v; ed.open = ''; editor(); }, ewarm(v) { ed.i.warm = +v; ed.open = ''; editor(); }, eflag(v) { ed.i[v] = !ed.i[v]; editor(); },
+  epat(v) { ed.i.pat = v; delete ed.conf?.pat; ed.open = ''; editor(); }, eshine(v) { if (v === 'no') delete ed.i.shine; else ed.i.shine = v; ed.open = ''; editor(); }, eform(v) { ed.i.formal = +v; ed.open = ''; editor(); }, ewarm(v) { ed.i.warm = +v; ed.open = ''; editor(); }, eflag(v) { ed.i[v] = !ed.i[v]; editor(); },
   async cut(_, b) {
     const i = ed.i; if (i.cut) { i.auto = i.cut; i.cut = ''; } else if (i.auto) { i.cut = i.auto; i.auto = ''; }
     else { b.disabled = true; b.textContent = 'Recortando…'; const w = await whiten(i.img).catch(() => ({ err: true })); if (w.err) toast('No he podido cargar el recorte. Comprueba la conexión.'); else { i.wb = 1; if (w.cut) i.cut = w.cut; else toast('No distingo bien la prenda del fondo en esta foto.'); } if (ed?.i !== i) return; }
@@ -616,7 +640,7 @@ const A = {
     ed = null; close(); touch();
   },
   async del() { if (!ed.sure) { ed.sure = true; return editor(); } const id = ed.i.id; try { await tx('items', 'readwrite', s => s.delete(id)); } catch { return trouble(); } S.items = S.items.filter(x => x.id !== id); ed = null; close(); touch(); toast('Prenda eliminada.'); },
-  ev(v) { evSheet(S.events.find(e => e.id === v)); }, newev() { evSheet(); }, cal() { calSheet(); },
+  ev(v) { evSheet(evFind(e => e.id === v)); }, newev() { evSheet(); }, cal() { calSheet(); },
   evdel(v) { S.events = S.events.filter(e => e.id !== v); save('events'); close(); touch(); },
   nsave() {
     const r = L.parseText($('#n-txt').value, today(), 'mano'), m = $('#n-msg');
@@ -642,7 +666,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'w-date' && t.value) { wp.date = t.value; const y = sheet.scrollTop; wearSheet(); sheet.scrollTop = y; } if (t.id === 'w-occ') wp.occ = t.value;
   if (t.id === 'c-occ') return combine(cb.id, t.value);
   if (t.dataset.s) { S.set[t.dataset.s] = t.value; save('set'); touch(); }
-  if (t.dataset.ev) { learn(S.events.find(x => x.id === t.dataset.ev), t.value); close(); touch(); }
+  if (t.dataset.ev) { learn(evFind(x => x.id === t.dataset.ev), t.value); close(); touch(); }
   if (t.dataset.day) { S.plans[t.dataset.day + '|occ'] = t.value; delete S.plans[t.dataset.day + '|dia']; save('plans'); close(); touch(); }
   if (t.id === 'file' || t.id === 'cam') { const f = [...t.files]; t.value = ''; if (f.length) { close(); job.hidden = false; setTimeout(() => intake(f)); } }
   if (t.id === 'ics' && t.files[0]) { const li = L.parseICS(await t.files[0].text(), today(), L.add(today(), 60)); t.value = ''; merge('ics', li); save('events'); close(); touch(); toast(li.length ? li.length + ' planes leídos.' : 'El archivo no tiene planes en los próximos 60 días.'); }
@@ -661,7 +685,7 @@ document.addEventListener('change', async e => {
     } catch { t.value = ''; toast('Ese archivo no es una copia de Outfitster.'); }
   }
 });
-sheet.addEventListener('close', () => { if (sheet.open) return; if ($('#batch')) job.hidden = true; keepDraft(); if (ed || S.drafts.length) { ed = null; touch(); } });
+sheet.addEventListener('close', () => { if (sheet.open) return; unlock(); if ($('#batch')) job.hidden = true; if (ed && !ed.isNew && !ed.gone) keepEdit(); keepDraft(); if (ed || S.drafts.length) { ed = null; touch(); } });
 sheet.addEventListener('click', e => { if (e.target === sheet) close(); });
 
 // ---------- Arranque y actualización automática ----------

@@ -36,7 +36,10 @@ const L = (() => {
   };
   const CATS = { arriba: 'Parte de arriba', abajo: 'Parte de abajo', entero: 'De una pieza', encima: 'Abrigos y chaquetas', calzado: 'Calzado', bolsos: 'Bolsos', joyeria: 'Joyería', extra: 'Complementos' };
   const MATS = { algodon: 'Algodón', punto: 'Lana o punto', poliester: 'Poliéster', vaquero: 'Tela vaquera', lino: 'Lino', cuero: 'Cuero', ante: 'Ante', seda: 'Seda o satén', gasa: 'Gasa', encaje: 'Encaje', pana: 'Pana', terciopelo: 'Terciopelo', nailon: 'Nailon', lona: 'Lona', oro: 'Oro o dorado', plata: 'Plata o acero', perlas: 'Perlas o cuentas', metal: 'Metal', acetato: 'Acetato o plástico', paja: 'Paja' };
-  const PATS = { liso: 'Liso', rayas: 'Rayas', cuadros: 'Cuadros', flores: 'Flores', lunares: 'Lunares', estampado: 'Dibujo o texto' };
+  const PATS = { liso: 'Liso', rayas: 'Rayas', cuadros: 'Cuadros', flores: 'Flores', lunares: 'Lunares', estampado: 'Dibujo o texto', animal: 'Animal print', navideno: 'Navideño', camuflaje: 'Camuflaje', gallo: 'Pata de gallo', rombos: 'Rombos', espiga: 'Espiga', geometrico: 'Geométrico', tropical: 'Tropical', cachemira: 'Cachemira', etnico: 'Étnico', abstracto: 'Abstracto', tiedye: 'Tie dye', degradado: 'Degradado', bloques: 'Bloques de color', corazones: 'Corazones', estrellas: 'Estrellas', frutas: 'Frutas', halloween: 'Halloween', bordado: 'Bordado', logo: 'Logo repetido' };
+  // Brillos: [nombre, cuánto brilla de 0 a 1]
+  const SHINE = { no: ['Sin brillos', 0], toque: ['Un toque de brillo', .5], satinado: ['Satinado', .4], glitter: ['Purpurina o hilo brillante', .9], metal: ['Metalizado', .9], pedreria: ['Pedrería o strass', .9], lentejuelas: ['Lentejuelas', 1] };
+  const glow = i => SUBS[i.sub][0] === 'joyeria' || !Object.hasOwn(SHINE, i.shine || 'no') ? 0 : SHINE[i.shine || 'no'][1];
   const SEAS = { p: 'Primavera', v: 'Verano', o: 'Otoño', i: 'Invierno' };
   // Tallas habituales de cada tipo; también se puede escribir otra
   const ABC = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'], nums = (a, b, s) => Array.from({ length: (b - a) / s + 1 }, (_, i) => String(a + i * s));
@@ -64,9 +67,12 @@ const L = (() => {
     const top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0], tot = o => Object.values(o).reduce((a, b) => a + b, 0);
     const [sub, ps] = top(r.subs), pri = SUBS[sub][6].split(' '), m = {};
     for (const k in MATS) { const n = pri.indexOf(k), p = ['metal', 'acetato', 'paja'].includes(k) ? (n === 0 ? .5 : 0) : r.mats[k] || 0; m[k] = Math.pow(p, .5) * (n < 0 ? .08 : [1, .6, .45, .35, .3][n]); }
-    const [mat, pm] = top(m), pt = { ...r.pats, liso: (r.pats.liso || 0) * 2.5 }, [pat, pp] = top(pt), c = {};
+    const [mat, pm] = top(m), pt = { ...r.pats, liso: (r.pats.liso || 0) * 2.5 }, c = {};
+    // Los estampados añadidos después solo se proponen cuando el modelo lo ve muy claro, y siempre para comprobar
+    const BASE = ['liso', 'rayas', 'cuadros', 'flores', 'lunares', 'estampado'], sum = tot(pt); let [pat, pp] = top(pt); const extra = !BASE.includes(pat);
+    if (extra && pp / sum < .9) [pat, pp] = top(Object.fromEntries(Object.entries(pt).filter(([k]) => BASE.includes(k))));
     for (const k in r.subs) c[SUBS[k][0]] = (c[SUBS[k][0]] || 0) + r.subs[k];
-    return { sub, mat, pat, ...defaults(sub, mat), conf: { cat: c[SUBS[sub][0]] / tot(r.subs), sub: ps / tot(r.subs), mat: pm / tot(m), pat: pp / tot(pt) } };
+    return { sub, mat, pat, ...defaults(sub, mat), conf: { cat: c[SUBS[sub][0]] / tot(r.subs), sub: ps / tot(r.subs), mat: pm / tot(m), pat: extra ? Math.min(.45, pp / sum) : pp / sum } };
   }
   // Colores: [nombre, hex, tono o null si es neutro]
   const COLORS = {
@@ -116,7 +122,7 @@ const L = (() => {
   // si / no: filtros de prenda que suman o restan; tr: cuánto cuentan las tendencias (1 si no se dice)
   const CLARO = ['celeste', 'rosa', 'lila', 'turquesa', 'amarillo', 'verde', 'azul', 'naranja'], NOCHE = ['negro', 'marino', 'burdeos', 'verde', 'morado', 'dorado', 'plata', 'rojo'];
   const RICO = { mat: ['terciopelo', 'seda', 'encaje'] }, NOVIA = [{ cat: ['entero'], color: ['blanco', 'beige'], v: 6 }, { sub: ['falda', 'faldalarga'], color: ['blanco'], v: 4 }];
-  const SPORTY = { sub: ['zapatillas', 'running', 'sudadera', 'gorra', 'gorro', 'mochila', 'rinonera', 'vaquero', 'vaquera'], v: 2 }, DIBUJO = { pat: ['estampado'], v: 1 }, PUNTO = { sub: ['jersey', 'cardigan', 'camiseta', 'camisetaml', 'polo'], v: 1.5 };
+  const SPORTY = { sub: ['zapatillas', 'running', 'sudadera', 'gorra', 'gorro', 'mochila', 'rinonera', 'vaquero', 'vaquera'], v: 2 }, DIBUJO = { pat: ['estampado', 'camuflaje', 'tiedye', 'tropical', 'frutas', 'halloween', 'logo'], v: 1 }, PUNTO = { sub: ['jersey', 'cardigan', 'camiseta', 'camisetaml', 'polo'], v: 1.5 };
   const OCC = {
     navEmpresa: { n: 'Cena de Navidad de empresa', f: 3.8, fest: 1, why: 'arreglado y con un solo detalle festivo, sin llegar a gala', si: [RICO], no: [SPORTY] },
     nochebuena: { n: 'Nochebuena', f: 3.6, fest: 1, why: 'especial y cómodo, con colores profundos o terciopelo', si: [RICO, { color: ['burdeos', 'verde', 'morado', 'rojo'] }], no: [SPORTY] },
@@ -148,6 +154,24 @@ const L = (() => {
     viaje: { n: 'Viaje', f: 2, why: 'cómodo para el trayecto y por capas', si: [{ sub: ['zapatillas', 'mochila', 'bandolera', 'cardigan', 'sudadera'] }], no: [{ sub: ['tacones', 'clutch'], v: 3 }] },
     casual: { n: 'Informal', f: 2, why: 'cómodo para el día a día' }
   };
+  // Cuánto encajan los brillos en cada ocasión
+  const BRI = { nochevieja: 1.4, discoteca: 1.1, fiesta: .8, gala: .8, despedida: .6, navEmpresa: .5, nochebuena: .5, navAmigos: .5, bodaNoche: .5, opera: .4, concierto: .4, cenaElegante: .3, boda: .2, navFamilia: .2, cita: .2, cenaAmigos: .1, bodaDia: -.6, ceremonia: -.7, comidaFamilia: -.4, casual: -.6, playa: -.6, viaje: -.9, trabajo: -1.1, entrevista: -1.6, deporte: -1.6, aireLibre: -1.6, funeral: -4 };
+  for (const k in OCC) OCC[k].bri = BRI[k] || 0;
+  for (const k of ['navFamilia', 'navAmigos', 'navEmpresa', 'nochebuena']) OCC[k].nav = { navFamilia: 1, navAmigos: 1.4, navEmpresa: -.3, nochebuena: .2 }[k];
+
+  // ---------- Fiestas de España: las nacionales y otras fechas señaladas. Se calculan aquí, sin internet ----------
+  function easter(y) { // domingo de Resurrección
+    const a = y % 19, b = y / 100 | 0, c = y % 100, h = (19 * a + b - (b >> 2) - ((b - ((b + 8) / 25 | 0) + 1) / 3 | 0) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * (c >> 2) - h - c % 4) % 7, m = (a + 11 * h + 22 * l) / 451 | 0, n = h + l - 7 * m + 114;
+    return iso(new Date(y, (n / 31 | 0) - 1, n % 31 + 1));
+  }
+  // {date, title, nat: festivo nacional, occ: ropa que pide, hour}
+  function holidays(y) {
+    const E = easter(y), F = (md, title, nat, occ = null, hour) => ({ date: md.length > 5 ? md : y + '-' + md, title, nat: !!nat, occ, hour });
+    let mom = y + '-05-01'; while (day(mom).getDay()) mom = add(mom, 1);
+    return [F('01-01', 'Año Nuevo', 1, 'navFamilia'), F('01-05', 'Noche de Reyes', 0), F('01-06', 'Día de Reyes', 1, 'navFamilia'), F('02-14', 'San Valentín', 0, 'cita', 21), F('03-19', 'Día del Padre', 0), F(add(E, -3), 'Jueves Santo', 0), F(add(E, -2), 'Viernes Santo', 1), F(E, 'Domingo de Resurrección', 0),
+      F('05-01', 'Día del Trabajador', 1), F(mom, 'Día de la Madre', 0), F('06-23', 'Noche de San Juan', 0), F('08-15', 'Asunción de la Virgen', 1), F('10-12', 'Fiesta Nacional de España', 1), F('10-31', 'Halloween', 0), F('11-01', 'Todos los Santos', 1), F('12-06', 'Día de la Constitución', 1), F('12-08', 'Inmaculada Concepción', 1),
+      F('12-24', 'Nochebuena', 0, 'nochebuena', 21), F('12-25', 'Navidad', 1, 'navFamilia'), F('12-31', 'Nochevieja', 0, 'nochevieja', 21)].sort((a, b) => a.date < b.date ? -1 : 1);
+  }
   const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const has = (t, words) => words.some(w => new RegExp('(^|[^a-z0-9])' + w + '($|[^a-z0-9])').test(t));
   const W = {
@@ -300,6 +324,9 @@ const L = (() => {
     for (const q of o.si || []) if (is(i, q, true)) s += .6;
     for (const q of o.no || []) if (is(i, q)) s -= q.v;
     if (T) s += hot(i, T) * .8 * (o.tr ?? 1);
+    const g = glow(i); if (g) s += g * o.bri;
+    if (i.pat === 'navideno') s += o.nav ?? (X.xmas && o.f <= 3 && !o.sport ? .2 : -5);
+    if (i.pat === 'halloween' && !X.hallow) s -= 4;
     if (X.rain) s += wet(i);
     if (X.taste) s += X.taste.i?.[i.id] || 0;
     if (i.fav) s += 0.4;
@@ -379,6 +406,7 @@ const L = (() => {
         s -= Math.max(0, Math.abs(set[a].formal - set[b].formal) - 1.3) * 0.5;
       }
     }
+    const sh = set.filter(i => glow(i) >= .5).length; if (sh > 1) s -= (sh - 1) * 1.2; // un solo detalle brillante
     if (pat > 1) s -= (pat - 1) * 1.6;
     if (hues.size > 2) s -= (hues.size - 2) * 1.2;
     if (o.fest && set.some(i => cols(i).some(k => FEST.includes(k)))) s += 1.4;
@@ -402,10 +430,10 @@ const L = (() => {
   function pack(items, days, T, X = {}) {
     const bag = new Map(), out = [], COST = { arriba: .5, abajo: 1.8, entero: 1, calzado: 4, encima: 5, bolsos: 2.5, joyeria: 1, extra: .8 }, by = new Map(items.map(i => [i.id, i]));
     for (const d of days) {
-      let best = null;
-      const pool = [...looks(items, d.occ, d.temp, {}, 24, T, { ...X, rain: d.rain })];
+      let best = null; const XD = { ...X, rain: d.rain, xmas: d.xmas };
+      const pool = [...looks(items, d.occ, d.temp, {}, 24, T, XD)];
       // también se prueba solo con lo que ya va en la maleta
-      if (bag.size) pool.push(...looks(items.filter(i => bag.has(i.id)), d.occ, d.temp, {}, 12, T, { ...X, rain: d.rain }));
+      if (bag.size) pool.push(...looks(items.filter(i => bag.has(i.id)), d.occ, d.temp, {}, 12, T, XD));
       for (const l of pool) {
         let s = l.s; for (const id of l.ids) { const c = cat(by.get(id)), n = bag.get(id) || 0; if (!n) s -= COST[c]; else if (c === 'arriba' || c === 'entero') s -= 3 * n; else if (c === 'abajo') s -= .5 * n; }
         if (out.some(o => baseKey(o.ids.map(i => by.get(i))) === baseKey(l.ids.map(i => by.get(i))))) s -= 3;
@@ -526,6 +554,6 @@ const L = (() => {
     }
     return out;
   }
-  return { TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
+  return { SHINE, glow, holidays, TONES, TONE, cols, cleanColors, toneList, trends, chic, band, rainy, taste, baseKey, people, pack, sizes, cleanSize, bySize, multi, MATS, PATS, SEAS, defaults, infer, SUBS, CATS, COLORS, OCC, norm, classify, looks, gaps, cat, iso, day, add, mk, when, parseText, parseICS };
 })();
 if (typeof module !== 'undefined') module.exports = L;
