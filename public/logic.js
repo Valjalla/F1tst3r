@@ -385,13 +385,15 @@ const L = (() => {
     return s;
   }
   // ---------- Con quién: para no repetir conjunto con la misma gente ----------
-  function people(title, occKey) {
-    const t = norm(title), out = new Set();
+  // persons: [{id, n}] que ha apuntado la persona; salen como 'p:id'
+  function people(title, occKey, persons = []) {
+    const t = norm(title), out = new Set(), known = persons.filter(p => p.n && has(t, [norm(p.n).replace(/[^a-z0-9 ]/g, '.')]));
+    for (const p of known) out.add('p:' + p.id);
     if (has(t, W.empresa) || ['trabajo', 'navEmpresa'].includes(occKey)) out.add('trabajo');
     if (has(t, W.familia) || ['nochebuena', 'navFamilia', 'comidaFamilia'].includes(occKey)) out.add('familia');
     if (has(t, W.amigos) || ['cenaAmigos', 'navAmigos'].includes(occKey) && !/ con /.test(' ' + t)) out.add('amigos');
     const m = title.match(/(?:^|\s)con\s+((?:[A-ZÁÉÍÓÚÑ][\p{L}]+(?:\s*,\s*|\s+y\s+|\s+e\s+)?)+)/u);
-    if (m) for (const x of m[1].split(/\s*,\s*|\s+y\s+|\s+e\s+/)) if (x.trim()) out.add(x.trim().split(' ')[0]);
+    if (m) for (const x of m[1].split(/\s*,\s*|\s+y\s+|\s+e\s+/)) { const w = x.trim().split(' ')[0]; if (w && !known.some(p => norm(p.n).split(' ')[0] === norm(w))) out.add(w); }
     return [...out];
   }
 

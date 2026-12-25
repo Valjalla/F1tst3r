@@ -108,5 +108,11 @@ dialog h3{font:600 18px/1.2 Titulos,sans-serif;margin:24px 0 10px}
 .day{padding:12px 0;border-bottom:1px solid var(--line)}.day p{margin-bottom:8px}.day small{display:block}.day .occ{margin-top:4px;min-height:44px}
 .ck{display:flex;align-items:center;gap:12px;min-height:56px;padding:5px 0;border-bottom:1px solid var(--line)}.ck input{flex:none;width:26px;height:26px;min-height:0;padding:0;accent-color:#c8145a;margin:0}.ck .t{flex:none;width:46px}.ck small{display:block}.ck:has(:checked) span{opacity:.55}
 .ev.one{display:block;width:100%;text-align:left}
-dialog .two,dialog select+fieldset,dialog input+label.l,dialog .two+label.l,dialog fieldset+label.l{margin-top:18px}.note a{color:inherit}input[type=date]{-webkit-appearance:none;appearance:none;width:100%}
+dialog .two,dialog select+fieldset,dialog select+label.l,dialog input+label.l,dialog .two+label.l,dialog fieldset+label.l{margin-top:18px}.note a{color:inherit}input[type=date]{-webkit-appearance:none;appearance:none;width:100%}
 .fld .sub{font-weight:650;margin-top:12px}.fld .note{margin:0}.fld b i+i{margin-left:-14px}.combo{margin-top:16px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:18px;padding:5px;border-radius:27px;background:var(--soft)}.seg .chip{background:none}.seg [aria-pressed=true]{background:var(--sel)}
+.fit>button{width:100%;min-height:44px;text-align:left;padding:4px 4px}.fit .stage{border-radius:26px}.fit .snap{padding:3px;border-radius:14px}.fit .snap .pic{border-radius:11px}
+.p-joyeria.k1{top:34%}.p-joyeria.k2{top:18%}.p-extra.k1{bottom:25%}.p-extra.k2{bottom:46%}
+.mk .stage{max-width:300px;margin:auto}.blank{display:grid;place-items:center;text-align:center;color:#8b4566;padding:30px}.four{grid-template-columns:repeat(4,1fr);margin-top:10px}.four [aria-pressed=true] .t{outline:4px solid var(--sel);outline-offset:2px}.minis>.t{display:block}
+.worn{padding:4px 0 10px}.worn h3{margin-top:12px}.worn p{padding:7px 0}.worn small{display:block}.worn .occ,.day .occ{min-height:44px}.sub{font-weight:650;margin:12px 0 8px}.sec>.sub{color:var(--ink)}
+.warn{margin-top:14px;padding:14px 18px;border-radius:22px;background:light-dark(#ffe9c7,#4d3312);color:light-dark(#5a3400,#ffe3b8);font-size:15px}.warn b,.warn span{display:block}

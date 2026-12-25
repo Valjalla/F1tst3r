@@ -59,5 +59,6 @@ const N=[it('vestido','azul',{formal:4,cols:['azul','blanco']}),it('vestido','bl
 {const all=[...RW,it('sandalias','marron'),it('pulsera','dorado'),it('bolso','negro'),it('corbata','azul'),it('bufanda','gris',{wash:true})];
 for(const m of all)for(const o of ['casual','gala','deporte'])for(const t of ['frio','calor']){const r=L.looks(all,o,t,{},12,TR,{must:m});A(r.length&&r.every(l=>l.ids.includes(m.id)&&new Set(l.ids).size==l.ids.length),m.sub+o+t);for(const l of r){const n={};for(const i of l.ids){const c=L.cat(all.find(y=>y.id==i));A(!n[c],'repite '+c);n[c]=1}}}
 A.deepEqual(L.looks([all[0]],'casual','frio',{},12,TR,{must:all[0]}),[]);}
+{const G=[{id:'1',n:'Ana'},{id:'2',n:'Luis (padel)'}];A.deepEqual(L.people('Cena con Ana y Marta','cenaAmigos',G),['p:1','Marta']);A.deepEqual(L.people('Mañana fiesta','fiesta',G),[]);A.deepEqual(L.people('Comida familia Ana','comidaFamilia',G),['p:1','familia']);L.people('x','casual',[{id:'3',n:'[('}]);}
 console.time('moda');for(let i=0;i<14;i++)L.looks(big,'casual','frio',{},12,TR);console.timeEnd('moda');
 console.log('ok');
